@@ -401,9 +401,9 @@ footer p{margin:4px 0}
     </div>
 
     <div style="margin-top:16px">
-      <label class="f">Pola nama hasil (massal)
-        <span class="hint"><code class="pola">{nama}</code> · <code class="pola">{nomor}</code> urutan · <code class="pola">{tanggal}</code> hari ini. Contoh: <code class="pola">lamaran-{nomor}</code></span>
-        <input type="text" id="opt-pola" value="{nama}-{nomor}" autocomplete="off" spellcheck="false">
+      <label class="f">Ganti nama massal (opsional)
+        <span class="hint">Tidak wajib. Kosongkan untuk mempertahankan nama asli berkas. Isi pola hanya bila ingin mengganti nama: <code class="pola">{nama}</code> · <code class="pola">{nomor}</code> urutan · <code class="pola">{tanggal}</code> hari ini. Contoh: <code class="pola">lamaran-{nomor}</code></span>
+        <input type="text" id="opt-pola" value="" placeholder="Kosong = nama asli dipertahankan" autocomplete="off" spellcheck="false">
       </label>
     </div>
 
@@ -729,19 +729,43 @@ function unduhBlob(blob,nama){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-async function dekodeGambar(file){
+/* Dekode gambar; bila maksW/maksH diberikan, browser diminta mengecilkan
+   sejak dekode supaya bitmap ukuran penuh tidak pernah ditahan di memori.
+   Ini penting untuk batch foto kamera besar di HP. */
+async function dekodeGambar(file,maksW,maksH){
   if(window.createImageBitmap){
+    if(maksW&&maksH){
+      try{return await createImageBitmap(file,{imageOrientation:"from-image",resizeWidth:maksW,resizeHeight:maksH,resizeQuality:"high"});}catch(e){}
+      try{return await createImageBitmap(file,{resizeWidth:maksW,resizeHeight:maksH,resizeQuality:"high"});}catch(e){}
+    }
     try{return await createImageBitmap(file,{imageOrientation:"from-image"});}catch(e){}
     try{return await createImageBitmap(file);}catch(e){}
   }
   return await new Promise((res,rej)=>{
     const url=URL.createObjectURL(file),img=new Image();
     img.onload=()=>{URL.revokeObjectURL(url);res(img);};
-    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("tidak terbaca"));};
+    img.onerror=()=>{URL.revokeObjectURL(url);const e=new Error("foto tidak bisa dibaca browser ini");e.kode="tidak-terbaca";rej(e);};
     img.src=url;
   });
 }
 function dimensiSumber(src){return{w:src.naturalWidth||src.width,h:src.naturalHeight||src.height};}
+const jeda=ms=>new Promise(r=>setTimeout(r,ms));
+function lepasCanvas(c){if(c){c.width=0;c.height=0;}}
+/* Pratinjau kecil dari bitmap yang sudah terdekode, supaya daftar foto
+   tidak menahan dekode ukuran penuh untuk tiap berkas. */
+async function buatPratinjauKecil(src,maksPx){
+  const d=dimensiSumber(src),skala=Math.min(1,maksPx/Math.max(d.w,d.h));
+  const c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(d.w*skala));c.height=Math.max(1,Math.round(d.h*skala));
+  const ctx=c.getContext("2d");
+  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(src,0,0,c.width,c.height);
+  const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",0.72));
+  lepasCanvas(c);
+  return blob?URL.createObjectURL(blob):null;
+}
+const JEMPOL_KOSONG="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#888"/><text x="48" y="54" font-size="28" text-anchor="middle" fill="#fff">?</text></svg>');
 
 /* ================= tema terang/gelap ================= */
 function segarkanTombolTema(){
@@ -847,13 +871,13 @@ function gulirKe(el){
 }
 function segarkanKompresUI(){
   $("blok-foto-kompres").classList.toggle("sembunyi",!kompresItems.length);
-  $("btn-proses").disabled=!kompresItems.some(i=>!i.galat);
+  $("btn-proses").disabled=!kompresItems.length;
   $("btn-bersih-kompres").disabled=!kompresItems.length;
   $("btn-zip").disabled=!kompresItems.some(i=>i.hasilBlob);
 }
 function segarkanPasUI(){
   $("blok-foto-pas").classList.toggle("sembunyi",!pasItems.length);
-  $("btn-proses-pas").disabled=!pasItems.some(i=>!i.galat);
+  $("btn-proses-pas").disabled=!pasItems.length;
   $("btn-bersih-pas").disabled=!pasItems.length;
   $("btn-zip-pas").disabled=!pasItems.some(i=>i.hasilBlob);
   segarkanTempelPas();
@@ -869,7 +893,7 @@ function segarkanTempelPas(){
   const tampil=!!(aktif&&pasItems.length&&lewat);
   strip.classList.toggle("sembunyi",!tampil);
   if(tampil){
-    const it=pasItems.find(i=>!i.galat)||pasItems[0];
+    const it=pasItems.find(i=>!i.galatBaca)||pasItems[0];
     $("tempel-img").src=it.latarUrl||it.thumbUrl;
     $("tempel-nama").textContent=it.file.name+(pasItems.length>1?" · +"+(pasItems.length-1)+" foto lain":"")
       +(it.latarUrl?" · latar sudah diganti":"");
@@ -892,23 +916,25 @@ function renderFotoItem(it){
   const p=presetDari(it);
   let hasil="";
   let latarHtml="";
-  if(it.jenis==="pas"&&!pasTanpaLatar&&!it.galat&&it.latarUrl){
+  if(it.jenis==="pas"&&!pasTanpaLatar&&!it.galatBaca&&it.latarUrl){
     latarHtml='<div class="pratinjau-latar"><strong style="font-size:.92rem">Latar diganti ke '+esc(it.latarWarnaDipakai||"")
       +'</strong> <span class="meta">('+(it.latarMetode==="ai"?"model potret lokal":"cara latar polos tanpa AI")+')</span>'
       +'<div class="banding-bingkai" style="aspect-ratio:'+it.latarCanvas.width+"/"+it.latarCanvas.height+'">'
       +'<img alt="Sesudah latar diganti" src="'+it.latarUrl+'">'
-      +'<img class="sebelum" alt="Sebelum latar diganti" src="'+it.thumbUrl+'" style="clip-path:inset(0 50% 0 0)">'
+      +'<img class="sebelum" alt="Sebelum latar diganti" src="'+(it.pratinjauUrl||it.thumbUrl)+'" style="clip-path:inset(0 50% 0 0)">'
       +"</div>"
       +'<div class="ket" style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-top:2px"><span>SEBELUM</span><span>SESUDAH</span></div>'
       +'<label style="display:block;font-weight:700;font-size:.88rem;margin-top:6px">Geser untuk membandingkan latar<input type="range" min="0" max="100" value="50" data-geser-latar aria-label="Geser perbandingan latar sebelum dan sesudah"></label>'
       +(it.maskCatatan?'<div class="meta">'+esc(it.maskCatatan)+"</div>":"")
       +'<div class="meta">Pratinjau ini masih ukuran foto asli; potongan pas fotonya diterapkan saat diproses di langkah 5, atau langsung lewat tombol PNG/lembar 4R di bawah.</div>'
       +"</div>";
-  }else if(it.jenis==="pas"&&!pasTanpaLatar&&!it.galat&&it.latarGalat){
+  }else if(it.jenis==="pas"&&!pasTanpaLatar&&!it.galatBaca&&it.latarGalat){
     latarHtml='<div class="peringatan-berkas">Ganti latar gagal untuk foto ini: '+esc(it.latarGalat)+"</div>";
   }
-  if(it.galat){
-    hasil='<div class="hasil" style="color:var(--warn);font-weight:700">'+esc(it.galat)+"</div>";
+  const galatHtml=it.galat?'<div class="hasil" style="color:var(--warn);font-weight:700">'+esc(it.galat)
+    +'</div><div class="aksi"><button type="button" class="btn kecil" data-coba-lagi>Coba lagi foto ini</button></div>':"";
+  if(it.galat&&!it.hasilBlob){
+    hasil=galatHtml;
   }else if(it.hasilBlob){
     const persen=Math.round((1-it.hasilBlob.size/it.file.size)*100);
     const lencanaHemat=persen>=0
@@ -933,17 +959,17 @@ function renderFotoItem(it){
       +'<button type="button" class="btn kedua kecil" data-banding aria-expanded="false">Bandingkan sebelum–sesudah</button></div>'
       +'<div class="banding sembunyi" data-banding-blok>'
       +'<div class="banding-bingkai" style="aspect-ratio:'+it.hasilW+"/"+it.hasilH+'">'
-      +'<img alt="Sesudah dikompres" src="'+it.hasilUrl+'">'
-      +'<img class="sebelum" alt="Sebelum dikompres" src="'+it.thumbUrl+'" style="clip-path:inset(0 50% 0 0);object-position:'+(it.geserX==null?50:it.geserX)+"% "+(it.geserY==null?50:it.geserY)+'%">'
+      +'<img alt="Sesudah dikompres" data-banding-sesudah>'
+      +'<img class="sebelum" alt="Sebelum dikompres" data-banding-sebelum style="clip-path:inset(0 50% 0 0);object-position:'+(it.geserX==null?50:it.geserX)+"% "+(it.geserY==null?50:it.geserY)+'%">'
       +"</div>"
       +'<div class="ket"><span>SEBELUM '+fmtBytes(it.file.size)+'</span><span>SESUDAH '+fmtBytes(it.hasilBlob.size)+"</span></div>"
       +'<label>Geser untuk membandingkan<input type="range" min="0" max="100" value="50" data-geser-banding aria-label="Geser perbandingan sebelum dan sesudah"></label>'
-      +"</div></div>";
+      +"</div></div>"+galatHtml;
   }else if(it.memproses){
     hasil='<div class="hasil meta">Sedang diproses…</div>';
   }
   let pasAksi="";
-  if(it.jenis==="pas"&&!it.galat){
+  if(it.jenis==="pas"&&!it.galatBaca){
     const latarDipakai=!pasTanpaLatar&&!!it.latarCanvas;
     const dim=dimensiHasilPas(it);
     pasAksi='<div class="aksi"><button type="button" class="btn kedua kecil" data-unduh-png-tepat>'
@@ -954,7 +980,7 @@ function renderFotoItem(it){
         :"PNG ukuran pas "+dim.w+"×"+dim.h+" px dari "+(pasTanpaLatar?"latar asli":"foto asli (latar belum diganti)")+", tanpa kehilangan kualitas.")
       +" Lembar 4R berisi beberapa salinan siap cetak dengan garis potong.</div>";
   }
-  if(!it.galat&&p.rasio){
+  if(!it.galatBaca&&p.rasio){
     hasil+='<div class="geser-potret"><strong style="font-size:.9rem">Posisi potong '+esc(p.label)+'</strong>'
       +'<label>Geser kiri–kanan: <span data-label-x>'+(it.geserX==null?50:it.geserX)+'</span>%<input type="range" min="0" max="100" value="'+(it.geserX==null?50:it.geserX)+'" data-geser-x aria-label="Geser potongan kiri kanan"></label>'
       +'<label>Geser atas–bawah: <span data-label-y>'+(it.geserY==null?50:it.geserY)+'</span>%<input type="range" min="0" max="100" value="'+(it.geserY==null?50:it.geserY)+'" data-geser-y aria-label="Geser potongan atas bawah"></label>'
@@ -968,10 +994,13 @@ function renderFotoItem(it){
     +'<button type="button" class="hapus" aria-label="Keluarkan '+esc(it.file.name)+' dari daftar">×</button>';
   li.querySelector(".hapus").addEventListener("click",()=>{
     const daftar=daftarDari(it),i=daftar.indexOf(it);if(i>=0)daftar.splice(i,1);
-    URL.revokeObjectURL(it.thumbUrl);if(it.hasilUrl)URL.revokeObjectURL(it.hasilUrl);if(it.latarUrl)URL.revokeObjectURL(it.latarUrl);
+    bebaskanItem(it);
     li.remove();
-    if(it.jenis==="pas")segarkanPasUI();else{segarkanKompresUI();perbaruiLaporanDanRingkasan();}
+    daftar.forEach((x,j)=>{x.nomor=j+1;renderFotoItem(x);});
+    if(it.jenis==="pas")segarkanPasUI();else{terapkanPolaNama();segarkanKompresUI();perbaruiLaporanDanRingkasan();}
   });
+  const btnCoba=li.querySelector("[data-coba-lagi]");
+  if(btnCoba)btnCoba.addEventListener("click",()=>cobaLagiSatu(it));
   const btn=li.querySelector("[data-unduh]");
   if(btn)btn.addEventListener("click",()=>unduhBlob(it.hasilBlob,it.hasilNama));
   const btnBanding=li.querySelector("[data-banding]");
@@ -979,6 +1008,15 @@ function renderFotoItem(it){
     const blok=li.querySelector("[data-banding-blok]");
     const tampil=blok.classList.toggle("sembunyi")===false;
     btnBanding.setAttribute("aria-expanded",tampil);
+    const imgSesudah=blok.querySelector("[data-banding-sesudah]"),imgSebelum=blok.querySelector("[data-banding-sebelum]");
+    if(tampil){
+      /* baru dimuat sekarang: satu foto ukuran penuh pada satu waktu */
+      if(!it.bandingUrl)it.bandingUrl=URL.createObjectURL(it.file);
+      imgSesudah.src=it.hasilUrl;imgSebelum.src=it.bandingUrl;
+    }else{
+      imgSesudah.removeAttribute("src");imgSebelum.removeAttribute("src");
+      if(it.bandingUrl){URL.revokeObjectURL(it.bandingUrl);it.bandingUrl=null;}
+    }
   });
   const geser=li.querySelector("[data-geser-banding]");
   if(geser)geser.addEventListener("input",()=>{
@@ -996,21 +1034,45 @@ function renderFotoItem(it){
   if(gx)gx.addEventListener("input",()=>{it.geserX=parseInt(gx.value,10);li.querySelector("[data-label-x]").textContent=gx.value;});
   if(gy)gy.addEventListener("input",()=>{it.geserY=parseInt(gy.value,10);li.querySelector("[data-label-y]").textContent=gy.value;});
 }
-async function tambahFoto(files,jenis){
+function bebaskanItem(it){
+  if(it.thumbUrl&&it.thumbUrl.startsWith("blob:"))URL.revokeObjectURL(it.thumbUrl);
+  if(it.pratinjauUrl)URL.revokeObjectURL(it.pratinjauUrl);
+  if(it.hasilUrl)URL.revokeObjectURL(it.hasilUrl);
+  if(it.latarUrl)URL.revokeObjectURL(it.latarUrl);
+  if(it.bandingUrl)URL.revokeObjectURL(it.bandingUrl);
+  lepasCanvas(it.latarCanvas);lepasCanvas(it.sumberCanvas);lepasCanvas(it.maskCanvas);
+}
+/* Unggahan diproses berurutan per batch supaya urutan daftar dan penomoran
+   selalu sama dengan urutan berkas yang dipilih pengguna, dan supaya dekode
+   foto besar tidak menumpuk bersamaan di memori HP. */
+let antreTambah=Promise.resolve();
+function tambahFoto(files,jenis){
+  antreTambah=antreTambah.then(()=>tambahFotoSebenarnya(files,jenis)).catch(()=>{});
+  return antreTambah;
+}
+async function tambahFotoSebenarnya(files,jenis){
   const daftar=jenis==="pas"?pasItems:kompresItems;
   let pertama=true;
   for(const file of files){
-    const it={id:jenis==="pas"?++pasSeq:++kompresSeq,jenis,file,thumbUrl:URL.createObjectURL(file),w:0,h:0,galat:null,hasilBlob:null,geserX:50,geserY:50};
+    const it={id:jenis==="pas"?++pasSeq:++kompresSeq,jenis,file,thumbUrl:JEMPOL_KOSONG,pratinjauUrl:null,
+      w:0,h:0,galat:null,galatBaca:false,hasilBlob:null,geserX:50,geserY:50,nomor:daftar.length+1};
     daftar.push(it);renderFotoItem(it);
     if(jenis==="pas")segarkanPasUI();else segarkanKompresUI();
     if(pertama){pertama=false;requestAnimationFrame(()=>gulirKe($(jenis==="pas"?"blok-foto-pas":"blok-foto-kompres")));}
     try{
       const src=await dekodeGambar(file);const d=dimensiSumber(src);
-      it.w=d.w;it.h=d.h;if(src.close)src.close();
+      it.w=d.w;it.h=d.h;
+      /* jempol kecil untuk daftar; pratinjau sedang hanya untuk pas foto.
+         Berkas asli tidak lagi dipakai sebagai gambar daftar, karena
+         belasan dekode ukuran penuh menghabiskan memori tab di HP. */
+      it.thumbUrl=(await buatPratinjauKecil(src,192))||JEMPOL_KOSONG;
+      if(jenis==="pas")it.pratinjauUrl=await buatPratinjauKecil(src,1024);
+      if(src.close)src.close();
     }catch(e){
-      it.galat="Browser ini tidak bisa membaca berkas ini. Bila ini foto HEIC dari iPhone, ubah dulu ke JPG.";
+      it.galatBaca=true;
+      it.galat="Browser ini tidak bisa membaca berkas ini. Bila ini foto HEIC dari iPhone, ubah dulu ke JPG, lalu tekan Coba lagi.";
     }
-    if(!it.galat){
+    if(!it.galatBaca){
       try{
         const info=await periksaMetadata(file);
         it.metaAwal=[...new Set(info.bidang.map(b=>b.label))];
@@ -1018,6 +1080,7 @@ async function tambahFoto(files,jenis){
       }catch(e){it.metaAwal=[];it.metaAwalSensitif=[];}
     }
     renderFotoItem(it);
+    await jeda(10);
   }
   if(jenis==="pas"){
     segarkanPasUI();
@@ -1030,21 +1093,22 @@ async function tambahFoto(files,jenis){
 pasangDrop($("drop-kompres"),$("input-kompres"),files=>tambahFoto(files,"kompres"));
 pasangDrop($("drop-pas"),$("input-pas"),files=>tambahFoto(files,"pas"));
 $("btn-bersih-kompres").addEventListener("click",()=>{
-  kompresItems.forEach(it=>{URL.revokeObjectURL(it.thumbUrl);if(it.hasilUrl)URL.revokeObjectURL(it.hasilUrl);if(it.latarUrl)URL.revokeObjectURL(it.latarUrl);it.el&&it.el.remove();});
+  kompresItems.forEach(it=>{bebaskanItem(it);it.el&&it.el.remove();});
   kompresItems.length=0;optTerakhir=null;$("status-kompres").textContent="";
   $("ringkasan-kompres").className="ringkasan";$("ringkasan-kompres").innerHTML="";
   segarkanKompresUI();
 });
 
 $("btn-bersih-pas").addEventListener("click",()=>{
-  pasItems.forEach(it=>{URL.revokeObjectURL(it.thumbUrl);if(it.hasilUrl)URL.revokeObjectURL(it.hasilUrl);if(it.latarUrl)URL.revokeObjectURL(it.latarUrl);it.el&&it.el.remove();});
+  pasItems.forEach(it=>{bebaskanItem(it);it.el&&it.el.remove();});
   pasItems.length=0;optTerakhirPas=null;$("status-pas").textContent="";$("status-latar").textContent="";
   segarkanPasUI();
 });
 
 /* --- pola nama massal (tab Kompres Foto) --- */
 function namaDariPola(it){
-  const pola=($("opt-pola").value||"").trim()||"{nama}-{nomor}";
+  const pola=($("opt-pola").value||"").trim();
+  if(!pola)return namaDasar(it.file.name)+"."+(it.hasilExt||"jpg"); /* kosong: nama asli dipertahankan */
   const kini=new Date();
   const tanggal=kini.getFullYear()+String(kini.getMonth()+1).padStart(2,"0")+String(kini.getDate()).padStart(2,"0");
   let nama=pola
@@ -1166,55 +1230,104 @@ function gambarKeCanvas(src,it,opt,skala,format){
   return c;
 }
 const canvasBlob=(c,format,kualitas)=>new Promise(res=>c.toBlob(res,format,kualitas));
+async function encodeCanvas(c,format,kualitas){
+  const blob=await canvasBlob(c,format,kualitas);
+  if(!blob){const e=new Error("browser tidak bisa mengodekan gambar sebesar ini (memori penuh)");e.kode="encode-gagal";throw e;}
+  return blob;
+}
+/* Batas dekode: bila hasil akhirnya jauh lebih kecil dari sumber (pas foto,
+   lebar maksimum, atau jalur hemat memori), dekode langsung ke ukuran yang
+   dibutuhkan. Bitmap 3264x2448 tidak pernah ditahan hanya untuk membuat
+   hasil 354x472. */
+function batasDekode(it,opt){
+  if(!it.w||!it.h)return null;
+  let skala=1;
+  const r=rectPotong({width:it.w,height:it.h},it,opt);
+  if(opt.lebarTepat)skala=Math.min(skala,(opt.lebarTepat*2)/r.sw,(opt.tinggiTepat*2)/r.sh);
+  else if(opt.lebarMaks)skala=Math.min(skala,(opt.lebarMaks*1.5)/r.sw);
+  if(opt.batasDekodePx)skala=Math.min(skala,opt.batasDekodePx/Math.max(it.w,it.h));
+  if(skala>=0.99)return null;
+  return{w:Math.max(16,Math.round(it.w*skala)),h:Math.max(16,Math.round(it.h*skala))};
+}
 
 async function kompresSatu(it,opt,targetBytes){
   const pakaiLatar=!!(opt.gantiLatar&&it.latarCanvas);
-  const src=pakaiLatar?it.latarCanvas:await dekodeGambar(it.file);
+  let src;
+  if(pakaiLatar)src=it.latarCanvas;
+  else{
+    const batas=batasDekode(it,opt);
+    src=await dekodeGambar(it.file,batas?batas.w:0,batas?batas.h:0);
+    if(batas&&it.w&&it.h){
+      const d=dimensiSumber(src);
+      if(Math.abs(d.w/d.h-it.w/it.h)>0.02){ /* hasil dekode kecil tidak masuk akal: dekode penuh */
+        if(src.close)src.close();
+        src=await dekodeGambar(it.file);
+      }
+    }
+  }
   try{
     const format=opt.format==="asli"?(EXT[it.file.type]?it.file.type:"image/jpeg"):opt.format;
     const r=rectPotong(src,it,opt);
-    const lebarIdeal=opt.lebarTepat||Math.min(r.sw,opt.lebarMaks||r.sw);
+    const lebarIdeal=opt.lebarTepat||Math.min(it.w?rectPotong({width:it.w,height:it.h},it,opt).sw:r.sw,opt.lebarMaks||Infinity);
     let terbaik=null,catatan="";
     if(!targetBytes){ /* kualitas tetap */
       const c=gambarKeCanvas(src,it,opt,1,format);
-      const blob=await canvasBlob(c,format,opt.kualitas);
-      terbaik={blob,w:c.width,h:c.height,kualitas:format==="image/png"?null:opt.kualitas};
+      try{
+        const blob=await encodeCanvas(c,format,opt.kualitas);
+        terbaik={blob,w:c.width,h:c.height,kualitas:format==="image/png"?null:opt.kualitas};
+      }finally{lepasCanvas(c);}
       if(format==="image/png")catatan="PNG tidak memakai pengaturan kualitas.";
     }else{
-      let skala=1;
-      for(let putaran=0;putaran<8;putaran++){
+      let skala=1,terkecil=null;
+      for(let putaran=0;putaran<6&&!terbaik;putaran++){
         const c=gambarKeCanvas(src,it,opt,skala,format);
-        if(format==="image/png"){
-          const b=await canvasBlob(c,format);
-          if(b.size<=targetBytes){terbaik={blob:b,w:c.width,h:c.height,kualitas:null};break;}
-          if(!terbaik||b.size<terbaik.blob.size)terbaik={blob:b,w:c.width,h:c.height,kualitas:null};
-          skala*=Math.max(.5,Math.min(.85,Math.sqrt(targetBytes/b.size)));
+        try{
+          if(format==="image/png"){
+            const b=await encodeCanvas(c,format);
+            if(!terkecil||b.size<terkecil.blob.size)terkecil={blob:b,w:c.width,h:c.height,kualitas:null};
+            if(b.size<=targetBytes){terbaik=terkecil;break;}
+            skala*=Math.max(.5,Math.min(.85,Math.sqrt(targetBytes/b.size)));
+            if(c.width<=64)break;
+            continue;
+          }
+          /* Kualitas diperkirakan dari ukuran encode pertama, bukan dicari
+             dengan belasan encode ukuran penuh: dulu tiap foto kamera
+             di-encode 10 kali pada 3264 px, dan di HP itu menghabiskan
+             memori tab sampai semua foto gagal. Sekarang 2-4 encode. */
+          const bHi=await encodeCanvas(c,format,0.95);
+          if(!terkecil||bHi.size<terkecil.blob.size)terkecil={blob:bHi,w:c.width,h:c.height,kualitas:0.95};
+          if(bHi.size<=targetBytes){terbaik=terkecil;break;}
+          let q=Math.max(.05,Math.min(.9,0.95*Math.pow(targetBytes/bHi.size,0.65)));
+          let qAtas=0.95,pas=null;
+          for(let i=0;i<3;i++){
+            const b=await encodeCanvas(c,format,q);
+            if(!terkecil||b.size<terkecil.blob.size)terkecil={blob:b,w:c.width,h:c.height,kualitas:q};
+            if(b.size<=targetBytes){
+              pas={blob:b,w:c.width,h:c.height,kualitas:q};
+              if(b.size>targetBytes*0.96)break;
+              const qBaru=Math.min(qAtas-0.01,q*Math.pow(targetBytes/b.size,0.5));
+              if(qBaru<=q+0.01)break;
+              q=qBaru;
+            }else{
+              qAtas=q;
+              const qBaru=Math.max(.05,q*Math.pow(targetBytes/b.size,0.65));
+              if(qBaru>=q-0.01)break;
+              q=qBaru;
+            }
+          }
+          if(pas){terbaik=pas;break;}
+          if(terkecil&&terkecil.blob.size<=targetBytes){terbaik=terkecil;break;}
+          skala*=Math.max(.45,Math.min(.85,Math.sqrt(targetBytes/terkecil.blob.size)*.97));
           if(c.width<=64)break;
-          continue;
-        }
-        /* kualitas tertinggi yang masih di bawah target, dimensi diturunkan hanya bila terpaksa */
-        let lo=.05,hi=.95;
-        const bHi=await canvasBlob(c,format,hi);
-        if(bHi.size<=targetBytes){terbaik={blob:bHi,w:c.width,h:c.height,kualitas:hi};break;}
-        const bLo=await canvasBlob(c,format,lo);
-        if(bLo.size>targetBytes){
-          if(!terbaik||bLo.size<terbaik.blob.size)terbaik={blob:bLo,w:c.width,h:c.height,kualitas:lo};
-          skala*=Math.max(.45,Math.min(.85,Math.sqrt(targetBytes/bLo.size)*.97));
-          if(c.width<=64)break;
-          continue;
-        }
-        let pas={blob:bLo,w:c.width,h:c.height,kualitas:lo};
-        for(let i=0;i<8;i++){
-          const mid=(lo+hi)/2,b=await canvasBlob(c,format,mid);
-          if(b.size<=targetBytes){pas={blob:b,w:c.width,h:c.height,kualitas:mid};lo=mid;}else hi=mid;
-        }
-        terbaik=pas;break;
+        }finally{lepasCanvas(c);}
+        await jeda(10); /* beri kesempatan browser membebaskan canvas lama */
       }
+      if(!terbaik)terbaik=terkecil;
       if(terbaik.blob.size>targetBytes)catatan="Target "+fmtBytes(targetBytes)+" tidak tercapai; ini hasil terkecil yang masih layak ("+fmtBytes(terbaik.blob.size)+"). Coba format JPG/WebP, lebar maksimum lebih kecil, atau target lebih longgar.";
       else if(terbaik.w<lebarIdeal)catatan="Dimensi diturunkan agar masuk target "+fmtBytes(targetBytes)+".";
       else catatan="Masuk target "+fmtBytes(targetBytes)+" dengan kualitas setinggi mungkin.";
     }
-    if(!terbaik||!terbaik.blob)throw new Error("gagal mengodekan");
+    if(!terbaik||!terbaik.blob){const e=new Error("hasil encode kosong");e.kode="encode-gagal";throw e;}
     const peringatan=[];
     if(terbaik.kualitas!=null&&terbaik.kualitas<0.45)
       peringatan.push("Kualitas akhir sangat rendah ("+Math.round(terbaik.kualitas*100)+"), tulisan dan detail halus berisiko tidak terbaca.");
@@ -1222,13 +1335,40 @@ async function kompresSatu(it,opt,targetBytes){
       peringatan.push("Dimensi turun banyak ("+terbaik.w+" px dari ideal "+lebarIdeal+" px), tulisan kecil berisiko tidak terbaca.");
     if(opt.lebarTepat&&terbaik.w!==opt.lebarTepat)
       peringatan.push("Ukuran piksel tidak lagi tepat "+opt.lebarTepat+"×"+opt.tinggiTepat+" karena harus turun demi target ukuran.");
-    if(opt.lebarTepat&&r.sw<opt.lebarTepat)
+    if(opt.lebarTepat&&r.sw<opt.lebarTepat&&!(it.w&&rectPotong({width:it.w,height:it.h},it,opt).sw>=opt.lebarTepat))
       catatan+=(catatan?" ":"")+"Sumber potongan lebih kecil dari "+opt.lebarTepat+" px sehingga hasil diperbesar; ketajaman tidak bertambah.";
     if(pakaiLatar)catatan+=(catatan?" ":"")+"Latar diganti ke "+(it.latarWarnaDipakai||"")+" ("+(it.latarMetode==="ai"?"model potret lokal":"cara latar polos tanpa AI")+").";
     if(opt.catatanMode)catatan+=(catatan?" ":"")+opt.catatanMode;
+    if(opt.catatanHemat)catatan+=(catatan?" ":"")+opt.catatanHemat;
     if(opt.gantiLatar&&!pakaiLatar)peringatan.push("Latar foto ini belum diganti; hasil memakai latar asli. Tekan tombol ganti latar lalu proses lagi bila memang mau diganti.");
     return{blob:terbaik.blob,w:terbaik.w,h:terbaik.h,kualitas:terbaik.kualitas,catatan,peringatan,ext:EXT[format]};
   }finally{if(!pakaiLatar&&src.close)src.close();}
+}
+/* Jalur biasa gagal (biasanya memori browser penuh pada batch foto besar):
+   coba lagi otomatis dengan dimensi/dekode dibatasi, sebelum menyatakan
+   gagal. Foto yang sudah berhasil tidak ikut terpengaruh. */
+async function kompresDenganCadangan(it,opt,targetBytes){
+  try{return await kompresSatu(it,opt,targetBytes);}
+  catch(e1){
+    if(e1&&e1.kode==="tidak-terbaca")throw e1;
+    let terakhir=e1;
+    for(const batas of [1600,1024]){
+      await jeda(150); /* beri waktu browser membebaskan bitmap/canvas gagal tadi */
+      const opt2=Object.assign({},opt,{batasDekodePx:batas,
+        catatanHemat:"Diproses dengan jalur hemat memori sesudah jalur biasa gagal di browser ini; dimensi dibatasi "+batas+" px agar tetap berhasil."});
+      if(!opt.lebarTepat)opt2.lebarMaks=Math.min(opt.lebarMaks||Infinity,batas);
+      try{return await kompresSatu(it,opt2,targetBytes);}
+      catch(e){terakhir=e;}
+    }
+    throw terakhir;
+  }
+}
+function pesanGalatProses(e){
+  if(e&&e.kode==="tidak-terbaca")
+    return "Foto ini tidak bisa dibaca browser ini (formatnya mungkin tidak didukung, misalnya HEIC). Ubah dulu ke JPG, lalu tekan Coba lagi.";
+  if(e&&e.kode==="encode-gagal")
+    return "Memori browser tidak cukup untuk foto ini, sudah dicoba jalur hemat memori. Tutup tab lain atau proses lebih sedikit foto sekaligus, lalu tekan Coba lagi.";
+  return "Gagal diproses: "+(e&&e.message?e.message:"penyebab tidak diketahui")+". Tekan Coba lagi; bila tetap gagal, coba format keluaran lain.";
 }
 async function terapkanHasil(it,res,targetDipakai,jatahTotal){
   if(it.hasilUrl)URL.revokeObjectURL(it.hasilUrl);
@@ -1289,9 +1429,8 @@ $("btn-proses").addEventListener("click",async()=>{
   if(modeKompres==="target"&&(!targetKB||targetKB<10)){
     $("status-kompres").textContent="Isi target ukuran per berkas minimal 10 KB dulu.";$("status-kompres").className="status galat";return;
   }
-  const antre=kompresItems.filter(i=>!i.galat);
+  const antre=kompresItems.slice(); /* yang pernah gagal ikut dicoba lagi */
   if(!antre.length)return;
-  antre.forEach((it,i)=>{it.nomor=i+1;});
   const p=PRESET[presetAktif];
   const opt={
     format:$("opt-format").value,mode:modeKompres,
@@ -1316,17 +1455,18 @@ $("btn-proses").addEventListener("click",async()=>{
   const status=$("status-kompres");status.className="status";
   let selesai=0;
   for(const it of antre){
-    it.memproses=true;renderFotoItem(it);
+    it.memproses=true;it.galat=null;renderFotoItem(it);
     status.textContent="Memproses "+(selesai+1)+" dari "+antre.length+": "+it.file.name;
     try{
       const target=opt.mode==="target"?(jatah.get(it)||opt.targetBytes):0;
-      const res=await kompresSatu(it,opt,target);
+      const res=await kompresDenganCadangan(it,opt,target);
       await terapkanHasil(it,res,opt.mode==="target"?target:null,jatah.get(it)||null);
-    }catch(e){it.galat="Gagal diproses di browser ini. Coba format keluaran lain.";}
+      it.galatBaca=false;
+    }catch(e){it.galat=pesanGalatProses(e);if(e&&e.kode==="tidak-terbaca")it.galatBaca=true;}
     it.memproses=false;selesai++;
     isiBar.style.width=Math.round(selesai/antre.length*100)+"%";
     terapkanPolaNama();renderFotoItem(it);
-    await new Promise(r=>setTimeout(r,10)); /* beri napas ke UI di HP */
+    await jeda(30); /* beri napas ke UI dan kesempatan membebaskan memori di HP */
   }
 
   const berhasil=()=>antre.filter(i=>i.hasilBlob);
@@ -1345,7 +1485,7 @@ $("btn-proses").addEventListener("click",async()=>{
           if(ekstra<4096)continue;
           const targetBaru=(jatah.get(it)||0)+ekstra,simpan=simpanHasil(it);
           try{
-            const res=await kompresSatu(it,opt,targetBaru);
+            const res=await kompresDenganCadangan(it,opt,targetBaru);
             if(res.blob.size<=targetBaru){jatah.set(it,targetBaru);await terapkanHasil(it,res,targetBaru,targetBaru);}
             else pulihkanHasil(it,simpan);
           }catch(e){pulihkanHasil(it,simpan);}
@@ -1374,7 +1514,7 @@ $("btn-proses").addEventListener("click",async()=>{
         if(targetBaru>=it.hasilBlob.size)continue;
         const simpan=simpanHasil(it),ukuranLama=it.hasilBlob.size;
         try{
-          const res=await kompresSatu(it,opt,targetBaru);
+          const res=await kompresDenganCadangan(it,opt,targetBaru);
           if(res.blob.size<ukuranLama){
             await terapkanHasil(it,res,opt.mode==="target"?Math.min(it.targetDipakai||targetBaru,targetBaru):targetBaru,targetBaru);
             adaKemajuan=true;
@@ -1392,12 +1532,14 @@ $("btn-proses").addEventListener("click",async()=>{
   antre.forEach(renderFotoItem);
   const ring=perbaruiLaporanDanRingkasan();
   if(ring){
+    const jmlGagalProses=antre.filter(i=>i.galat).length;
     status.textContent="Selesai. Total "+fmtBytes(ring.lap.awal)+" menjadi "+fmtBytes(ring.lap.akhir)
       +" (ZIP "+fmtBytes(ring.zip)+"). "+ring.lap.lolos+" lolos target per berkas, "+ring.lap.gagal+" tidak lolos"
       +(opt.totalBytes?(ring.totalLolos?"; total ZIP lolos batas "+fmtBytes(opt.totalBytes)+".":"; total ZIP TIDAK lolos batas "+fmtBytes(opt.totalBytes)+" — lihat ringkasan."):"")
+      +(jmlGagalProses?" "+jmlGagalProses+" foto gagal diproses (penyebabnya di kartunya, bisa ditekan Coba lagi); yang berhasil tetap bisa diunduh.":"")
       +" Unduh satu-satu atau semuanya sebagai ZIP berisi laporan.";
-    status.className="status"+((ring.lap.gagal>0||ring.totalLolos===false)?" galat":"");
-  }else status.textContent="Tidak ada yang berhasil diproses.";
+    status.className="status"+((ring.lap.gagal>0||ring.totalLolos===false||jmlGagalProses)?" galat":"");
+  }else status.textContent="Tidak ada yang berhasil diproses. Penyebabnya tertulis di tiap kartu foto di atas; tekan Coba lagi pada foto itu, atau Proses semua untuk mencoba semuanya lagi.";
   segarkanKompresUI();
   gulirKe($("blok-foto-kompres"));
 });
@@ -1451,7 +1593,7 @@ function segarkanModePas(){
     ket.textContent=(p.lebar*2)+"×"+(p.tinggi*2)+" px (2× standar), kualitas tertinggi, tanpa target KB. Berkas bisa jauh lebih besar.";
   }else{
     let teks="Area potong dipertahankan pada piksel asli, kualitas tertinggi, tanpa target KB. Berkas bisa jauh lebih besar.";
-    const valid=pasItems.filter(i=>!i.galat&&i.w);
+    const valid=pasItems.filter(i=>!i.galatBaca&&i.w);
     if(valid.length){
       const dims=[...new Set(valid.map(i=>{const d=dimensiHasilPas(i);return d.w+"×"+d.h;}))];
       teks+=" Perkiraan hasil: "+dims.join(" / ")+" px.";
@@ -1480,9 +1622,8 @@ $("btn-proses-pas").addEventListener("click",async()=>{
   if(modeHasilPas==="portal"&&(!targetKB||targetKB<10)){
     status.textContent="Isi target ukuran pas foto minimal 10 KB dulu (langkah 5).";status.className="status galat";return;
   }
-  const antre=pasItems.filter(i=>!i.galat);
+  const antre=pasItems.slice(); /* yang pernah gagal ikut dicoba lagi */
   if(!antre.length)return;
-  antre.forEach((it,i)=>{it.nomor=i+1;});
   const p=PRESET[ukuranPas];
   const tanpaKompres=modeHasilPas!=="portal";
   const opt={
@@ -1500,23 +1641,23 @@ $("btn-proses-pas").addEventListener("click",async()=>{
   const isiBar=bar.querySelector("i");
   const dipakai=new Set();let selesai=0;
   for(const it of antre){
-    it.memproses=true;renderFotoItem(it);
+    it.memproses=true;it.galat=null;renderFotoItem(it);
     status.textContent="Memproses pas foto "+(selesai+1)+" dari "+antre.length+": "+it.file.name;
     try{
       const dim=dimensiHasilPas(it);
       const optIt=Object.assign({},opt,{lebarTepat:dim.w,tinggiTepat:dim.h});
-      const res=await kompresSatu(it,optIt,opt.targetBytes);
+      const res=await kompresDenganCadangan(it,optIt,opt.targetBytes);
       if(dim.dibatasi)res.catatan+=(res.catatan?" ":"")+"Dibatasi 4.000 px sisi terpanjang demi memori HP.";
       await terapkanHasil(it,res,opt.targetBytes||null,null);
       let nama=namaDasar(it.file.name)+"-pasfoto-"+(ukuranPas==="pas3x4"?"3x4":"4x6")
         +(modeHasilPas==="tinggi"?"-tinggi":modeHasilPas==="asli"?"-asli":"")+"."+it.hasilExt;
       if(dipakai.has(nama))nama=namaDasar(nama)+"-"+it.nomor+"."+it.hasilExt;
-      dipakai.add(nama);it.hasilNama=nama;
-    }catch(e){it.galat="Gagal diproses di browser ini. Coba format keluaran lain.";}
+      dipakai.add(nama);it.hasilNama=nama;it.galatBaca=false;
+    }catch(e){it.galat=pesanGalatProses(e);if(e&&e.kode==="tidak-terbaca")it.galatBaca=true;}
     it.memproses=false;selesai++;
     isiBar.style.width=Math.round(selesai/antre.length*100)+"%";
     renderFotoItem(it);
-    await new Promise(r=>setTimeout(r,10)); /* beri napas ke UI di HP */
+    await jeda(30); /* beri napas ke UI dan kesempatan membebaskan memori di HP */
   }
   bar.classList.remove("tampil");isiBar.style.width="0";
   const hasil=antre.filter(i=>i.hasilBlob);
@@ -1530,10 +1671,64 @@ $("btn-proses-pas").addEventListener("click",async()=>{
     +(pasTanpaLatar?", latar asli dipertahankan.":", latar "+latarWarna+".")
     +(belumLatar?" "+belumLatar+" foto latarnya belum diganti (hasil memakai latar asli) \u2014 tekan tombol ganti latar di langkah 4 lalu proses lagi.":"")
     +" Hasilnya di kartu foto di atas. Unduh satu-satu, PNG warna tepat, lembar 4R, atau semuanya sebagai ZIP.";
-  status.className="status"+(((modeHasilPas==="portal"&&lolos<hasil.length)||belumLatar)?" galat":"");
+  const jmlGagalPas=antre.filter(i=>i.galat).length;
+  if(jmlGagalPas)status.textContent+=" "+jmlGagalPas+" foto gagal diproses (penyebabnya di kartunya, bisa ditekan Coba lagi); yang berhasil tetap bisa diunduh.";
+  status.className="status"+(((modeHasilPas==="portal"&&lolos<hasil.length)||belumLatar||jmlGagalPas)?" galat":"");
   segarkanPasUI();
   gulirKe($("blok-foto-pas"));
 });
+
+/* Coba lagi satu foto yang gagal, memakai pengaturan tabnya saat ini.
+   Berkasnya masih di daftar, jadi tidak perlu unggah ulang. */
+async function cobaLagiSatu(it){
+  if(it.memproses)return;
+  it.memproses=true;it.galat=null;renderFotoItem(it);
+  try{
+    if(it.jenis==="pas"){
+      const p=PRESET[ukuranPas],tanpaKompres=modeHasilPas!=="portal";
+      const targetKB=parseFloat($("opt-target-pas").value);
+      if(modeHasilPas==="portal"&&(!targetKB||targetKB<10))throw new Error("isi target ukuran pas foto minimal 10 KB dulu (langkah 5)");
+      const dim=dimensiHasilPas(it);
+      const opt={format:$("opt-format-pas").value,mode:tanpaKompres?"kualitas":"target",
+        kualitas:tanpaKompres?0.95:0.9,targetBytes:tanpaKompres?0:Math.round(targetKB*1024),totalBytes:0,lebarMaks:0,
+        rasio:p.rasio,lebarTepat:dim.w,tinggiTepat:dim.h,presetLabel:p.label,gantiLatar:!pasTanpaLatar,latarWarna:latarWarna,
+        catatanMode:modeHasilPas==="tinggi"?"Resolusi tinggi 2x standar, tanpa target KB."
+          :modeHasilPas==="asli"?"Resolusi asli area potong, tanpa target KB.":""};
+      const res=await kompresDenganCadangan(it,opt,opt.targetBytes);
+      if(dim.dibatasi)res.catatan+=(res.catatan?" ":"")+"Dibatasi 4.000 px sisi terpanjang demi memori HP.";
+      await terapkanHasil(it,res,opt.targetBytes||null,null);
+      it.hasilNama=namaDasar(it.file.name)+"-pasfoto-"+(ukuranPas==="pas3x4"?"3x4":"4x6")
+        +(modeHasilPas==="tinggi"?"-tinggi":modeHasilPas==="asli"?"-asli":"")+"."+it.hasilExt;
+      optTerakhirPas=opt;
+      $("status-pas").textContent="Foto "+it.file.name+" berhasil diproses ulang: "+fmtBytes(it.hasilBlob.size)+", "+it.hasilW+"×"+it.hasilH+" px.";
+      $("status-pas").className="status";
+      segarkanPasUI();
+    }else{
+      const lebar=parseInt($("opt-lebar").value,10),targetKB=parseFloat($("opt-target").value);
+      if(modeKompres==="target"&&(!targetKB||targetKB<10))throw new Error("isi target ukuran per berkas minimal 10 KB dulu");
+      const p=PRESET[presetAktif];
+      const opt={format:$("opt-format").value,mode:modeKompres,
+        kualitas:parseInt($("opt-kualitas").value,10)/100,
+        targetBytes:modeKompres==="target"?Math.round(targetKB*1024):0,
+        totalBytes:optTerakhir?optTerakhir.totalBytes:0,
+        lebarMaks:(lebar&&lebar>=64)?lebar:0,
+        rasio:p.rasio||0,lebarTepat:p.lebar||0,tinggiTepat:p.tinggi||0,
+        presetLabel:p.label,gantiLatar:false};
+      const res=await kompresDenganCadangan(it,opt,opt.targetBytes);
+      await terapkanHasil(it,res,opt.targetBytes||null,null);
+      if(!optTerakhir)optTerakhir=opt;
+      terapkanPolaNama();perbaruiLaporanDanRingkasan();
+      $("status-kompres").textContent="Foto "+it.file.name+" berhasil diproses ulang: "+fmtBytes(it.hasilBlob.size)+", "+it.hasilW+"×"+it.hasilH+" px.";
+      $("status-kompres").className="status";
+      segarkanKompresUI();
+    }
+    it.galatBaca=false;
+  }catch(e){
+    it.galat=pesanGalatProses(e);
+    if(e&&e.kode==="tidak-terbaca")it.galatBaca=true;
+  }
+  it.memproses=false;renderFotoItem(it);
+}
 
 /* ================= ganti latar pas foto: MODNet lokal =================
    Model hanya diunduh saat tombol ganti latar pertama kali ditekan.
@@ -1949,12 +2144,12 @@ function terapkanLatar(it){
   lctx.putImageData(out,0,0);
   it.latarWarnaDipakai=latarWarna;
   const token=(it.latarToken=(it.latarToken||0)+1);
-  it.latarCanvas.toBlob(blob=>{
-    if(token!==it.latarToken||!blob)return;
+  buatPratinjauKecil(it.latarCanvas,1024).then(url=>{
+    if(token!==it.latarToken||!url)return;
     if(it.latarUrl)URL.revokeObjectURL(it.latarUrl);
-    it.latarUrl=URL.createObjectURL(blob);
+    it.latarUrl=url;
     renderFotoItem(it);
-  },"image/jpeg",0.92);
+  });
   /* hasil kompres lama memakai latar sebelumnya: jangan sampai terunduh diam-diam */
   if(it.hasilBlob){
     if(it.hasilUrl)URL.revokeObjectURL(it.hasilUrl);
@@ -1976,7 +2171,7 @@ async function prosesLatar(metode){
     statusLatar("Kamu memilih tanpa ganti latar di langkah 3, jadi latar asli dipertahankan. Pilih warna latar dulu bila mau diganti.",true);
     return;
   }
-  const antre=pasItems.filter(i=>!i.galat);
+  const antre=pasItems.filter(i=>!i.galatBaca);
   if(!antre.length){
     statusLatar("Pilih foto dulu di langkah 1 di atas, baru ganti latarnya.",true);
     return;
@@ -2133,19 +2328,19 @@ async function buatZip(daftar){
     let n=nama;
     if(dipakai.has(n)){const k=dipakai.get(n)+1;dipakai.set(n,k);n=namaDasar(nama)+"-"+k+"."+nama.split(".").pop();}
     else dipakai.set(n,1);
-    const namaBytes=enc.encode(n),data=new Uint8Array(await blob.arrayBuffer()),crc=crc32(data);
+    const namaBytes=enc.encode(n),data=new Uint8Array(await blob.arrayBuffer()),crc=crc32(data),ukuranData=data.length;
     const lokal=new DataView(new ArrayBuffer(30));
     lokal.setUint32(0,0x04034b50,true);lokal.setUint16(4,20,true);lokal.setUint16(6,0x800,true);
-    lokal.setUint32(14,crc,true);lokal.setUint32(18,data.length,true);lokal.setUint32(22,data.length,true);
+    lokal.setUint32(14,crc,true);lokal.setUint32(18,ukuranData,true);lokal.setUint32(22,ukuranData,true);
     lokal.setUint16(26,namaBytes.length,true);
-    bagian.push(new Uint8Array(lokal.buffer),namaBytes,data);
+    bagian.push(new Uint8Array(lokal.buffer),namaBytes,blob); /* blob asli, bukan salinan byte yang ditahan */
     const sentral=new DataView(new ArrayBuffer(46));
     sentral.setUint32(0,0x02014b50,true);sentral.setUint16(4,20,true);sentral.setUint16(6,20,true);
     sentral.setUint16(8,0x800,true);sentral.setUint32(16,crc,true);
-    sentral.setUint32(20,data.length,true);sentral.setUint32(24,data.length,true);
+    sentral.setUint32(20,ukuranData,true);sentral.setUint32(24,ukuranData,true);
     sentral.setUint16(28,namaBytes.length,true);sentral.setUint32(42,offset,true);
     tengah.push(new Uint8Array(sentral.buffer),namaBytes);
-    offset+=30+namaBytes.length+data.length;
+    offset+=30+namaBytes.length+ukuranData;
   }
   const ukuranTengah=tengah.reduce((s,b)=>s+b.length,0);
   const akhir=new DataView(new ArrayBuffer(22));
@@ -2413,7 +2608,7 @@ function renderExifItem(it){
     +'<button type="button" class="hapus" aria-label="Keluarkan '+esc(it.file.name)+' dari daftar">×</button>';
   li.querySelector(".hapus").addEventListener("click",()=>{
     const i=exifItems.indexOf(it);if(i>=0)exifItems.splice(i,1);
-    URL.revokeObjectURL(it.thumbUrl);li.remove();segarkanExifUI();
+    if(it.thumbUrl.startsWith("blob:"))URL.revokeObjectURL(it.thumbUrl);li.remove();segarkanExifUI();
   });
   const bb=li.querySelector("[data-bersihkan]");
   if(bb)bb.addEventListener("click",()=>bersihkanSatuExif(it));
@@ -2435,12 +2630,14 @@ async function bersihkanSatuExif(it){
 async function tambahExif(files){
   let pertama=true;
   for(const file of files){
-    const it={file,thumbUrl:URL.createObjectURL(file),w:0,h:0,info:null,galat:null,bersihBlob:null};
+    const it={file,thumbUrl:JEMPOL_KOSONG,w:0,h:0,info:null,galat:null,bersihBlob:null};
     exifItems.push(it);renderExifItem(it);segarkanExifUI();
     if(pertama){pertama=false;requestAnimationFrame(()=>gulirKe($("blok-foto-exif")));}
     try{
       const src=await dekodeGambar(file);const d=dimensiSumber(src);
-      it.w=d.w;it.h=d.h;if(src.close)src.close();
+      it.w=d.w;it.h=d.h;
+      it.thumbUrl=(await buatPratinjauKecil(src,192))||JEMPOL_KOSONG;
+      if(src.close)src.close();
     }catch(e){/* dimensi hanya pelengkap; metadata tetap diperiksa */}
     try{
       it.info=await periksaMetadata(file);
@@ -2456,7 +2653,7 @@ $("btn-bersih-semua-exif").addEventListener("click",async()=>{
   $("status-exif").textContent="Semua metadata yang ditemukan sudah dihapus. Unduh berkas bersihnya satu-satu dari daftar foto di atas.";
 });
 $("btn-hapus-daftar-exif").addEventListener("click",()=>{
-  exifItems.forEach(it=>{URL.revokeObjectURL(it.thumbUrl);it.el&&it.el.remove();});
+  exifItems.forEach(it=>{if(it.thumbUrl.startsWith("blob:"))URL.revokeObjectURL(it.thumbUrl);it.el&&it.el.remove();});
   exifItems.length=0;$("status-exif").textContent="";segarkanExifUI();
 });
 
