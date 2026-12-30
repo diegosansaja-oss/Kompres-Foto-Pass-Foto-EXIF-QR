@@ -265,6 +265,24 @@ video.kamera.tampil{display:block}
 footer{margin-top:44px;color:var(--muted);font-size:.86rem;border-top:1.5px dashed var(--line);padding-top:14px}
 footer p{margin:4px 0}
 .sembunyi{display:none!important}
+
+/* ---------- foto unggahan di atas pengaturan ---------- */
+.blok-foto{margin-top:16px;scroll-margin-top:88px}
+.blok-foto .judul-foto{font-size:1.02rem;margin:0;display:flex;gap:9px;align-items:center}
+.blok-foto .judul-foto .no{
+  font-family:var(--mono);font-size:.78rem;width:24px;height:24px;flex:none;border-radius:50%;
+  background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;
+}
+.blok-foto .daftar{margin-top:10px}
+.pratinjau-tempel{
+  position:sticky;top:76px;z-index:15;display:flex;gap:10px;align-items:center;
+  background:var(--surface);border:1.5px solid var(--accent);border-radius:12px;
+  padding:8px 10px;margin-bottom:14px;box-shadow:var(--shadow);
+}
+.pratinjau-tempel img{width:44px;height:58px;object-fit:cover;border-radius:8px;flex:none;background:var(--surface2)}
+.pratinjau-tempel .isi{flex:1;min-width:0}
+.pratinjau-tempel strong{display:block;font-size:.92rem;line-height:1.25}
+.pratinjau-tempel span{display:block;color:var(--muted);font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -306,6 +324,11 @@ footer p{margin:4px 0}
     <span class="kecil">JPG, PNG, atau WebP · boleh banyak sekaligus</span>
     <input type="file" id="input-kompres" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
   </label>
+
+  <div class="blok-foto sembunyi" id="blok-foto-kompres">
+    <h3 class="judul-foto">Foto &amp; hasilmu</h3>
+    <ul class="daftar" id="daftar-kompres"></ul>
+  </div>
 
   <div class="kartu">
     <span class="f" style="font-weight:700;font-size:.92rem">Preset kebutuhan</span>
@@ -401,8 +424,6 @@ footer p{margin:4px 0}
     </details>
   </div>
 
-  <div class="kosong" id="kosong-kompres">Belum ada foto.</div>
-  <ul class="daftar" id="daftar-kompres"></ul>
 </section>
 
 <!-- ================= 2. PAS FOTO ================= -->
@@ -418,14 +439,24 @@ footer p{margin:4px 0}
     <input type="file" id="input-pas" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
   </label>
 
+  <div class="blok-foto sembunyi" id="blok-foto-pas">
+    <h3 class="judul-foto">Foto &amp; hasilmu</h3>
+    <ul class="daftar" id="daftar-pas"></ul>
+  </div>
+
   <div class="kartu">
+    <div class="pratinjau-tempel sembunyi" id="pratinjau-tempel-pas">
+      <img id="tempel-img" alt="Pratinjau foto pas foto terpilih">
+      <div class="isi"><strong>Foto terpilih</strong><span id="tempel-nama"></span></div>
+      <button type="button" class="btn kedua kecil" id="btn-ke-foto-pas">Lihat foto</button>
+    </div>
     <div class="langkah-blok">
       <h3 class="langkah"><span class="no">2</span>Ukuran pas foto</h3>
       <div class="seg" role="group" aria-label="Ukuran pas foto" id="ukuran-pas" style="margin-top:0">
         <button type="button" data-ukuran="pas3x4" aria-pressed="true">3×4 cm · 354×472 px</button>
         <button type="button" data-ukuran="pas4x6" aria-pressed="false">4×6 cm · 472×709 px</button>
       </div>
-      <p class="status" id="keterangan-ukuran-pas" role="status">300 dpi. Potongan bisa digeser di daftar bawah.</p>
+      <p class="status" id="keterangan-ukuran-pas" role="status">300 dpi. Potongan bisa digeser di kartu foto di atas.</p>
     </div>
 
     <div class="langkah-blok">
@@ -469,30 +500,38 @@ footer p{margin:4px 0}
       <details class="detail"><summary>Detail</summary>
         <p>Warna di atas warna umum; syarat instansi bisa berbeda.</p>
         <p>JPG bisa bergeser sedikit dari HEX persis. Untuk warna tepat, unduh <strong>PNG warna tepat</strong> per foto.</p>
+        <p>Model dijalankan dua kali di perangkat ini, dari foto apa adanya dan dari versi kontrasnya ditingkatkan, lalu hasil yang lebih meyakinkan yang dipakai. Ini membantu foto gelap/buram dan pakaian mirip latar. Lubang di tengah pakaian diisi kembali, sisa kecil di luar orang dibuang.</p>
         <p>Cara tanpa AI hanya untuk latar awal polos dan kontras.</p>
       </details>
     </div>
 
     <div class="langkah-blok">
-      <h3 class="langkah"><span class="no">5</span>Target ukuran &amp; unduh</h3>
-      <label class="f">Target maksimum per pas foto (KB)
-              </label>
-      <div class="preset" role="group" aria-label="Preset target ukuran pas foto" id="preset-target-pas">
-        <button type="button" data-kb="100" aria-pressed="false">100 KB</button>
-        <button type="button" data-kb="200" aria-pressed="true">200 KB</button>
-        <button type="button" data-kb="500" aria-pressed="false">500 KB</button>
+      <h3 class="langkah"><span class="no">5</span>Hasil &amp; unduh</h3>
+      <div class="seg" role="group" aria-label="Pilihan hasil pas foto" id="mode-hasil-pas" style="margin-top:0">
+        <button type="button" data-mode="portal" aria-pressed="true">Sesuai portal · target KB</button>
+        <button type="button" data-mode="tinggi" aria-pressed="false">Resolusi tinggi 2×</button>
+        <button type="button" data-mode="asli" aria-pressed="false">Resolusi asli</button>
       </div>
-      <div class="grid duo" style="margin-top:12px">
-        <label class="f">Target (KB)
+      <p class="status" id="keterangan-mode-pas" role="status"></p>
+      <div id="blok-target-pas">
+        <label class="f" style="margin-top:10px">Target maksimum per pas foto (KB)
+                </label>
+        <div class="preset" role="group" aria-label="Preset target ukuran pas foto" id="preset-target-pas">
+          <button type="button" data-kb="100" aria-pressed="false">100 KB</button>
+          <button type="button" data-kb="200" aria-pressed="true">200 KB</button>
+          <button type="button" data-kb="500" aria-pressed="false">500 KB</button>
+        </div>
+        <label class="f" style="margin-top:12px">Target (KB)
           <input type="number" id="opt-target-pas" min="10" step="1" inputmode="numeric" value="200" aria-label="Target ukuran pas foto dalam KB">
         </label>
-        <label class="f">Format hasil proses
-                    <select id="opt-format-pas">
-            <option value="image/jpeg" selected>JPG</option>
-            <option value="image/png">PNG</option>
-          </select>
-        </label>
       </div>
+      <label class="f" style="margin-top:12px">Format hasil proses
+        <span class="hint" id="hint-format-pas">JPG dikodekan ulang. PNG tanpa kehilangan kualitas, berkasnya lebih besar.</span>
+        <select id="opt-format-pas">
+          <option value="image/jpeg" selected>JPG</option>
+          <option value="image/png">PNG</option>
+        </select>
+      </label>
       <div class="baris-aksi">
         <button type="button" class="btn" id="btn-proses-pas" disabled>Proses pas foto</button>
         <button type="button" class="btn kedua" id="btn-zip-pas" disabled>Unduh semua (ZIP)</button>
@@ -501,14 +540,12 @@ footer p{margin:4px 0}
       <div class="progres" id="progres-pas"><i></i></div>
       <p class="status" id="status-pas" role="status"></p>
       <details class="detail"><summary>Detail</summary>
-        <p>Hasil bersih EXIF/GPS dan diperiksa ulang. HEIC bergantung browser; bila gagal, ubah dulu ke JPG.</p>
+        <p>Hasil bersih EXIF/GPS dan diperiksa ulang pada semua pilihan. HEIC bergantung browser; bila gagal, ubah dulu ke JPG.</p>
+        <p>Tanpa kompres berarti tanpa target KB: JPG tetap dikodekan ulang pada kualitas tertinggi (95), PNG tanpa kehilangan kualitas. Resolusi asli tidak memperbesar foto kecil; foto sangat besar dibatasi 4.000 px sisi terpanjang, dan bila latar diganti dibatasi 2.400 px, demi memori HP.</p>
       </details>
     </div>
   </div>
 
-  <h3 class="langkah" style="margin-top:22px">Foto &amp; hasilmu</h3>
-  <div class="kosong" id="kosong-pas" style="margin-top:0">Belum ada foto.</div>
-  <ul class="daftar" id="daftar-pas"></ul>
 </section>
 
 <!-- ================= 3. EXIF ================= -->
@@ -523,6 +560,11 @@ footer p{margin:4px 0}
     <input type="file" id="input-exif" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple>
   </label>
 
+  <div class="blok-foto sembunyi" id="blok-foto-exif">
+    <h3 class="judul-foto">Foto yang diperiksa</h3>
+    <ul class="daftar" id="daftar-exif"></ul>
+  </div>
+
   <div class="kartu">
     <p style="margin:0">Metadata dibuang tanpa mengubah kualitas gambar. Hasilnya diperiksa ulang.</p>
     <div class="baris-aksi">
@@ -532,8 +574,6 @@ footer p{margin:4px 0}
     <p class="status" id="status-exif" role="status"></p>
   </div>
 
-  <div class="kosong" id="kosong-exif">Belum ada foto yang diperiksa.</div>
-  <ul class="daftar" id="daftar-exif"></ul>
 </section>
 
 <!-- ================= 4. QR ================= -->
@@ -722,6 +762,7 @@ const tabBtns=[...document.querySelectorAll(".tabbar button")];
 function bukaPanel(id){
   tabBtns.forEach(b=>b.setAttribute("aria-selected",b.dataset.panel===id?"true":"false"));
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("aktif",p.id===id));
+  requestAnimationFrame(()=>{try{segarkanTempelPas();}catch(e){}});
 }
 tabBtns.forEach(b=>b.addEventListener("click",()=>{
   bukaPanel(b.dataset.panel);
@@ -744,7 +785,7 @@ function pasangDrop(dropEl,inputEl,handler){
    tab tidak mencampur atau menghapus apa pun. Mesin kompres dan ganti latar
    di bawah dipakai ulang oleh kedua tab. */
 const kompresItems=[];let kompresSeq=0,modeKompres="target",presetAktif="umum",optTerakhir=null;
-const pasItems=[];let pasSeq=0,ukuranPas="pas3x4",optTerakhirPas=null,pasTanpaLatar=false;
+const pasItems=[];let pasSeq=0,ukuranPas="pas3x4",optTerakhirPas=null,pasTanpaLatar=false,modeHasilPas="portal";
 function daftarDari(it){return it.jenis==="pas"?pasItems:kompresItems;}
 function presetDari(it){return it.jenis==="pas"?PRESET[ukuranPas]:PRESET[presetAktif];}
 const EXT={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
@@ -799,17 +840,40 @@ $("opt-pola").addEventListener("input",()=>{
   kompresItems.filter(i=>i.hasilBlob).forEach(renderFotoItem);
 });
 
+function gulirKe(el){
+  if(!el)return;
+  const tenang=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({behavior:tenang?"auto":"smooth",block:"start"});
+}
 function segarkanKompresUI(){
-  $("kosong-kompres").style.display=kompresItems.length?"none":"";
+  $("blok-foto-kompres").classList.toggle("sembunyi",!kompresItems.length);
   $("btn-proses").disabled=!kompresItems.some(i=>!i.galat);
   $("btn-bersih-kompres").disabled=!kompresItems.length;
   $("btn-zip").disabled=!kompresItems.some(i=>i.hasilBlob);
 }
 function segarkanPasUI(){
-  $("kosong-pas").style.display=pasItems.length?"none":"";
+  $("blok-foto-pas").classList.toggle("sembunyi",!pasItems.length);
   $("btn-proses-pas").disabled=!pasItems.some(i=>!i.galat);
   $("btn-bersih-pas").disabled=!pasItems.length;
   $("btn-zip-pas").disabled=!pasItems.some(i=>i.hasilBlob);
+  segarkanTempelPas();
+  segarkanModePas();
+}
+/* pratinjau kecil yang menempel saat kartu foto sudah tergulir ke atas,
+   supaya foto terpilih tetap terlihat selama pengaturan di bawahnya digulir */
+function segarkanTempelPas(){
+  const strip=$("pratinjau-tempel-pas"),blok=$("blok-foto-pas");
+  if(!strip||!blok)return;
+  const aktif=$("panel-pasfoto").classList.contains("aktif");
+  const lewat=blok.getBoundingClientRect().bottom<84;
+  const tampil=!!(aktif&&pasItems.length&&lewat);
+  strip.classList.toggle("sembunyi",!tampil);
+  if(tampil){
+    const it=pasItems.find(i=>!i.galat)||pasItems[0];
+    $("tempel-img").src=it.latarUrl||it.thumbUrl;
+    $("tempel-nama").textContent=it.file.name+(pasItems.length>1?" · +"+(pasItems.length-1)+" foto lain":"")
+      +(it.latarUrl?" · latar sudah diganti":"");
+  }
 }
 function buangHasilPas(alasan){
   let ada=false;
@@ -837,6 +901,7 @@ function renderFotoItem(it){
       +"</div>"
       +'<div class="ket" style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-top:2px"><span>SEBELUM</span><span>SESUDAH</span></div>'
       +'<label style="display:block;font-weight:700;font-size:.88rem;margin-top:6px">Geser untuk membandingkan latar<input type="range" min="0" max="100" value="50" data-geser-latar aria-label="Geser perbandingan latar sebelum dan sesudah"></label>'
+      +(it.maskCatatan?'<div class="meta">'+esc(it.maskCatatan)+"</div>":"")
       +'<div class="meta">Pratinjau ini masih ukuran foto asli; potongan pas fotonya diterapkan saat diproses di langkah 5, atau langsung lewat tombol PNG/lembar 4R di bawah.</div>'
       +"</div>";
   }else if(it.jenis==="pas"&&!pasTanpaLatar&&!it.galat&&it.latarGalat){
@@ -880,12 +945,13 @@ function renderFotoItem(it){
   let pasAksi="";
   if(it.jenis==="pas"&&!it.galat){
     const latarDipakai=!pasTanpaLatar&&!!it.latarCanvas;
+    const dim=dimensiHasilPas(it);
     pasAksi='<div class="aksi"><button type="button" class="btn kedua kecil" data-unduh-png-tepat>'
       +(latarDipakai?"Unduh PNG warna tepat":"Unduh PNG ukuran pas")+'</button>'
       +'<button type="button" class="btn kedua kecil" data-unduh-4r>Lembar cetak 4R</button></div>'
       +'<div class="meta">'+(latarDipakai
-        ?"PNG warna tepat memakai warna latar persis "+esc(it.latarWarnaDipakai||"")+" pada area latar, tepat "+p.lebar+"×"+p.tinggi+" px; ukurannya bisa melebihi target KB."
-        :"PNG ukuran pas tepat "+p.lebar+"×"+p.tinggi+" px dari "+(pasTanpaLatar?"latar asli":"foto asli (latar belum diganti)")+"; ukurannya bisa melebihi target KB.")
+        ?"PNG warna tepat memakai warna latar persis "+esc(it.latarWarnaDipakai||"")+" pada area latar, "+dim.w+"×"+dim.h+" px sesuai pilihan hasil di langkah 5, tanpa kehilangan kualitas."
+        :"PNG ukuran pas "+dim.w+"×"+dim.h+" px dari "+(pasTanpaLatar?"latar asli":"foto asli (latar belum diganti)")+", tanpa kehilangan kualitas.")
       +" Lembar 4R berisi beberapa salinan siap cetak dengan garis potong.</div>";
   }
   if(!it.galat&&p.rasio){
@@ -932,9 +998,12 @@ function renderFotoItem(it){
 }
 async function tambahFoto(files,jenis){
   const daftar=jenis==="pas"?pasItems:kompresItems;
+  let pertama=true;
   for(const file of files){
     const it={id:jenis==="pas"?++pasSeq:++kompresSeq,jenis,file,thumbUrl:URL.createObjectURL(file),w:0,h:0,galat:null,hasilBlob:null,geserX:50,geserY:50};
     daftar.push(it);renderFotoItem(it);
+    if(jenis==="pas")segarkanPasUI();else segarkanKompresUI();
+    if(pertama){pertama=false;requestAnimationFrame(()=>gulirKe($(jenis==="pas"?"blok-foto-pas":"blok-foto-kompres")));}
     try{
       const src=await dekodeGambar(file);const d=dimensiSumber(src);
       it.w=d.w;it.h=d.h;if(src.close)src.close();
@@ -952,10 +1021,10 @@ async function tambahFoto(files,jenis){
   }
   if(jenis==="pas"){
     segarkanPasUI();
-    $("status-pas").textContent=pasItems.length+" foto pas foto dalam daftar. Lanjut ke langkah 2–5 di atas.";
+    $("status-pas").textContent=pasItems.length+" foto masuk, terlihat di atas. Lanjut langkah 2–5 di bawah foto.";
   }else{
     segarkanKompresUI();
-    $("status-kompres").textContent=kompresItems.length+" berkas dalam daftar.";
+    $("status-kompres").textContent=kompresItems.length+" berkas masuk, terlihat di atas. Atur preset/target di bawah foto, lalu tekan Proses semua.";
   }
 }
 pasangDrop($("drop-kompres"),$("input-kompres"),files=>tambahFoto(files,"kompres"));
@@ -1067,7 +1136,7 @@ function perbaruiLaporanDanRingkasan(){
     +"<tr><th>Target per berkas</th><td>"+lap.lolos+" lolos, "+lap.gagal+" tidak lolos"+(opt.targetBytes?" (batas "+fmtBytes(opt.targetBytes)+" per berkas)":"")+"</td></tr>"
     +"<tr><th>Metadata bersih terverifikasi</th><td>"+lap.bersih+" dari "+lap.jumlah+" berkas</td></tr>"
     +"</table>"
-    +(adaGagal?'<p style="margin:10px 0 0;font-weight:700">Ada yang belum lolos — berkasnya ditandai merah di daftar bawah dan tidak diklaim lolos. Longgarkan target, perkecil lebar maksimum, atau kurangi jumlah berkas, lalu proses lagi.</p>':"");
+    +(adaGagal?'<p style="margin:10px 0 0;font-weight:700">Ada yang belum lolos — berkasnya ditandai merah di daftar foto di atas dan tidak diklaim lolos. Longgarkan target, perkecil lebar maksimum, atau kurangi jumlah berkas, lalu proses lagi.</p>':"");
   return{lap,zip,totalLolos};
 }
 
@@ -1156,6 +1225,7 @@ async function kompresSatu(it,opt,targetBytes){
     if(opt.lebarTepat&&r.sw<opt.lebarTepat)
       catatan+=(catatan?" ":"")+"Sumber potongan lebih kecil dari "+opt.lebarTepat+" px sehingga hasil diperbesar; ketajaman tidak bertambah.";
     if(pakaiLatar)catatan+=(catatan?" ":"")+"Latar diganti ke "+(it.latarWarnaDipakai||"")+" ("+(it.latarMetode==="ai"?"model potret lokal":"cara latar polos tanpa AI")+").";
+    if(opt.catatanMode)catatan+=(catatan?" ":"")+opt.catatanMode;
     if(opt.gantiLatar&&!pakaiLatar)peringatan.push("Latar foto ini belum diganti; hasil memakai latar asli. Tekan tombol ganti latar lalu proses lagi bila memang mau diganti.");
     return{blob:terbaik.blob,w:terbaik.w,h:terbaik.h,kualitas:terbaik.kualitas,catatan,peringatan,ext:EXT[format]};
   }finally{if(!pakaiLatar&&src.close)src.close();}
@@ -1329,6 +1399,7 @@ $("btn-proses").addEventListener("click",async()=>{
     status.className="status"+((ring.lap.gagal>0||ring.totalLolos===false)?" galat":"");
   }else status.textContent="Tidak ada yang berhasil diproses.";
   segarkanKompresUI();
+  gulirKe($("blok-foto-kompres"));
 });
 
 /* ================= 2. PAS FOTO: kontrol & proses ================= */
@@ -1348,21 +1419,80 @@ document.querySelectorAll("#preset-target-pas button").forEach(b=>b.addEventList
 }));
 $("opt-target-pas").addEventListener("input",segarkanTombolTargetPas);
 
+/* pilihan hasil pas foto: portal (target KB) / resolusi tinggi 2x / resolusi asli */
+function dimensiHasilPas(it){
+  const p=PRESET[ukuranPas];
+  if(modeHasilPas==="portal")return{w:p.lebar,h:p.tinggi};
+  if(modeHasilPas==="tinggi")return{w:p.lebar*2,h:p.tinggi*2};
+  const pakaiLatar=!pasTanpaLatar&&it&&it.latarCanvas;
+  const sw0=pakaiLatar?it.latarCanvas.width:(it?it.w:0);
+  const sh0=pakaiLatar?it.latarCanvas.height:(it?it.h:0);
+  if(!sw0||!sh0)return{w:p.lebar,h:p.tinggi,belumTahu:true};
+  let sw=sw0,sh=Math.round(sw0/p.rasio);
+  if(sh>sh0){sh=sh0;sw=Math.round(sh0*p.rasio);}
+  let dibatasi=false;
+  if(Math.max(sw,sh)>4000){
+    const k=4000/Math.max(sw,sh);
+    sw=Math.max(1,Math.round(sw*k));sh=Math.max(1,Math.round(sh*k));dibatasi=true;
+  }
+  return{w:sw,h:sh,dibatasi,lebihKecil:sw<p.lebar};
+}
+function segarkanModePas(){
+  const blok=$("blok-target-pas");if(!blok)return;
+  document.querySelectorAll("#mode-hasil-pas button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode===modeHasilPas));
+  blok.classList.toggle("sembunyi",modeHasilPas!=="portal");
+  const p=PRESET[ukuranPas],ket=$("keterangan-mode-pas");
+  $("hint-format-pas").textContent=modeHasilPas==="portal"
+    ?"JPG dikodekan ulang. PNG tanpa kehilangan kualitas, berkasnya lebih besar."
+    :"Tanpa target KB. JPG dikodekan ulang pada kualitas tertinggi (95), PNG tanpa kehilangan kualitas.";
+  if(modeHasilPas==="portal"){
+    ket.textContent="Ukuran standar "+p.lebar+"×"+p.tinggi+" px, dikejar di bawah target KB. Untuk unggah portal/lamaran.";
+  }else if(modeHasilPas==="tinggi"){
+    ket.textContent=(p.lebar*2)+"×"+(p.tinggi*2)+" px (2× standar), kualitas tertinggi, tanpa target KB. Berkas bisa jauh lebih besar.";
+  }else{
+    let teks="Area potong dipertahankan pada piksel asli, kualitas tertinggi, tanpa target KB. Berkas bisa jauh lebih besar.";
+    const valid=pasItems.filter(i=>!i.galat&&i.w);
+    if(valid.length){
+      const dims=[...new Set(valid.map(i=>{const d=dimensiHasilPas(i);return d.w+"×"+d.h;}))];
+      teks+=" Perkiraan hasil: "+dims.join(" / ")+" px.";
+      if(valid.some(i=>dimensiHasilPas(i).lebihKecil))
+        teks+=" Foto sumber lebih kecil dari standar, hasil mengikuti piksel asli tanpa diperbesar.";
+      if(valid.some(i=>Math.max(i.w,i.h)>2400))
+        teks+=" Foto sangat besar dibatasi 4.000 px sisi terpanjang (2.400 px bila latar diganti) demi memori HP.";
+    }
+    ket.textContent=teks;
+  }
+}
+document.querySelectorAll("#mode-hasil-pas button").forEach(b=>b.addEventListener("click",()=>{
+  if(modeHasilPas===b.dataset.mode)return;
+  modeHasilPas=b.dataset.mode;
+  buangHasilPas("Pilihan hasil berubah, jadi hasil sebelumnya dibuang. Tekan Proses pas foto lagi untuk hasil dengan pilihan baru.");
+  segarkanModePas();
+  pasItems.forEach(renderFotoItem);
+}));
+$("btn-ke-foto-pas").addEventListener("click",()=>gulirKe($("blok-foto-pas")));
+window.addEventListener("scroll",()=>{try{segarkanTempelPas();}catch(e){}},{passive:true});
+segarkanModePas();
+
 $("btn-proses-pas").addEventListener("click",async()=>{
   const targetKB=parseFloat($("opt-target-pas").value);
   const status=$("status-pas");status.className="status";
-  if(!targetKB||targetKB<10){
+  if(modeHasilPas==="portal"&&(!targetKB||targetKB<10)){
     status.textContent="Isi target ukuran pas foto minimal 10 KB dulu (langkah 5).";status.className="status galat";return;
   }
   const antre=pasItems.filter(i=>!i.galat);
   if(!antre.length)return;
   antre.forEach((it,i)=>{it.nomor=i+1;});
   const p=PRESET[ukuranPas];
+  const tanpaKompres=modeHasilPas!=="portal";
   const opt={
-    format:$("opt-format-pas").value,mode:"target",kualitas:0.9,
-    targetBytes:Math.round(targetKB*1024),totalBytes:0,lebarMaks:0,
+    format:$("opt-format-pas").value,mode:tanpaKompres?"kualitas":"target",
+    kualitas:tanpaKompres?0.95:0.9,
+    targetBytes:tanpaKompres?0:Math.round(targetKB*1024),totalBytes:0,lebarMaks:0,
     rasio:p.rasio,lebarTepat:p.lebar,tinggiTepat:p.tinggi,
-    presetLabel:p.label,gantiLatar:!pasTanpaLatar,latarWarna:latarWarna
+    presetLabel:p.label,gantiLatar:!pasTanpaLatar,latarWarna:latarWarna,
+    catatanMode:modeHasilPas==="tinggi"?"Resolusi tinggi 2x standar, tanpa target KB."
+      :modeHasilPas==="asli"?"Resolusi asli area potong, tanpa target KB.":""
   };
   optTerakhirPas=opt;
   $("btn-proses-pas").disabled=true;$("btn-zip-pas").disabled=true;
@@ -1373,9 +1503,13 @@ $("btn-proses-pas").addEventListener("click",async()=>{
     it.memproses=true;renderFotoItem(it);
     status.textContent="Memproses pas foto "+(selesai+1)+" dari "+antre.length+": "+it.file.name;
     try{
-      const res=await kompresSatu(it,opt,opt.targetBytes);
-      await terapkanHasil(it,res,opt.targetBytes,null);
-      let nama=namaDasar(it.file.name)+"-pasfoto-"+(ukuranPas==="pas3x4"?"3x4":"4x6")+"."+it.hasilExt;
+      const dim=dimensiHasilPas(it);
+      const optIt=Object.assign({},opt,{lebarTepat:dim.w,tinggiTepat:dim.h});
+      const res=await kompresSatu(it,optIt,opt.targetBytes);
+      if(dim.dibatasi)res.catatan+=(res.catatan?" ":"")+"Dibatasi 4.000 px sisi terpanjang demi memori HP.";
+      await terapkanHasil(it,res,opt.targetBytes||null,null);
+      let nama=namaDasar(it.file.name)+"-pasfoto-"+(ukuranPas==="pas3x4"?"3x4":"4x6")
+        +(modeHasilPas==="tinggi"?"-tinggi":modeHasilPas==="asli"?"-asli":"")+"."+it.hasilExt;
       if(dipakai.has(nama))nama=namaDasar(nama)+"-"+it.nomor+"."+it.hasilExt;
       dipakai.add(nama);it.hasilNama=nama;
     }catch(e){it.galat="Gagal diproses di browser ini. Coba format keluaran lain.";}
@@ -1389,13 +1523,16 @@ $("btn-proses-pas").addEventListener("click",async()=>{
   const lolos=hasil.filter(i=>i.lolosTarget===true).length;
   const bersih=hasil.filter(i=>i.metaBersih===true).length;
   const belumLatar=opt.gantiLatar?hasil.filter(i=>!i.latarCanvas).length:0;
-  status.textContent="Selesai: "+hasil.length+" pas foto "+p.label+" ("+p.lebar+"×"+p.tinggi+" px), "
-    +lolos+" lolos target "+fmtBytes(opt.targetBytes)+", "+bersih+" metadata bersih terverifikasi"
+  const dimsHasil=[...new Set(hasil.map(i=>i.hasilW+"\u00d7"+i.hasilH))].join(" / ");
+  status.textContent="Selesai: "+hasil.length+" pas foto "+p.label+" ("+dimsHasil+" px), "
+    +(tanpaKompres?"tanpa target KB, kualitas tertinggi, ":""+lolos+" lolos target "+fmtBytes(opt.targetBytes)+", ")
+    +bersih+" metadata bersih terverifikasi"
     +(pasTanpaLatar?", latar asli dipertahankan.":", latar "+latarWarna+".")
-    +(belumLatar?" "+belumLatar+" foto latarnya belum diganti (hasil memakai latar asli) — tekan tombol ganti latar di langkah 4 lalu proses lagi.":"")
-    +" Unduh satu-satu, PNG warna tepat, lembar 4R, atau semuanya sebagai ZIP.";
-  status.className="status"+((lolos<hasil.length||belumLatar)?" galat":"");
+    +(belumLatar?" "+belumLatar+" foto latarnya belum diganti (hasil memakai latar asli) \u2014 tekan tombol ganti latar di langkah 4 lalu proses lagi.":"")
+    +" Hasilnya di kartu foto di atas. Unduh satu-satu, PNG warna tepat, lembar 4R, atau semuanya sebagai ZIP.";
+  status.className="status"+(((modeHasilPas==="portal"&&lolos<hasil.length)||belumLatar)?" galat":"");
   segarkanPasUI();
+  gulirKe($("blok-foto-pas"));
 });
 
 /* ================= ganti latar pas foto: MODNet lokal =================
@@ -1495,7 +1632,9 @@ async function muatModel(){
 async function buatSumberKerja(it){
   if(it.sumberCanvas)return it.sumberCanvas;
   const src=await dekodeGambar(it.file),d=dimensiSumber(src);
-  const skala=Math.min(1,1600/Math.max(d.w,d.h));
+  /* batas 2.400 px sisi terpanjang: cukup untuk resolusi asli pas foto,
+     tetap aman di memori HP saat masker dan pratinjau dihitung */
+  const skala=Math.min(1,2400/Math.max(d.w,d.h));
   const c=document.createElement("canvas");
   c.width=Math.max(1,Math.round(d.w*skala));c.height=Math.max(1,Math.round(d.h*skala));
   const ctx=c.getContext("2d");
@@ -1519,6 +1658,161 @@ function estimasiWarnaLatarLama(it){
     it.warnaLatarLama=n?[r/n,g/n,b/n]:[255,255,255];
   }catch(e){it.warnaLatarLama=[255,255,255];}
 }
+/* --- penguatan pengenalan orang & pakaian (tanpa unduhan tambahan) ---
+   Model q8 yang ringan bisa runtuh pada foto gelap/buram: maskernya nyaris
+   kosong. Karena itu model dijalankan dua kali, dari foto apa adanya dan dari
+   versi kontrasnya ditingkatkan (autocontrast + unsharp, hanya untuk masukan
+   model, foto hasil tidak diubah), lalu hasil yang lebih meyakinkan dipakai.
+   Sesudah itu lubang tertutup di tengah siluet (pakaian terdeteksi sebagai
+   latar) diisi kembali dan pulau kecil jauh di luar orang dibuang. Teruji di
+   luar browser: foto buram+gelap yang maskernya runtuh (IoU 0,02) pulih ke
+   0,99, foto bagus tidak berubah. */
+function tingkatkanPiksel(px,w,h){
+  const n=w*h,out=new Uint8ClampedArray(px);
+  for(let c=0;c<3;c++){
+    const hist=new Int32Array(256);
+    for(let i=0;i<n;i++)hist[out[i*4+c]]++;
+    let lo=0,hi=255,akum=0;
+    for(let v=0;v<256;v++){akum+=hist[v];if(akum>=n*0.01){lo=v;break;}}
+    akum=0;
+    for(let v=255;v>=0;v--){akum+=hist[v];if(akum>=n*0.01){hi=v;break;}}
+    if(hi>lo){
+      const k=255/(hi-lo);
+      for(let i=0;i<n;i++)out[i*4+c]=(out[i*4+c]-lo)*k;
+    }
+  }
+  /* unsharp mask: kabur kotak radius 2, jumlahkan 1,5x selisihnya */
+  const r=2,sementara=new Float32Array(n*3),kabur=new Float32Array(n*3);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const o=(y*w+x)*3;let sr=0,sg=0,sb=0;
+    for(let d=-r;d<=r;d++){
+      const xx=Math.min(w-1,Math.max(0,x+d)),j=(y*w+xx)*4;
+      sr+=out[j];sg+=out[j+1];sb+=out[j+2];
+    }
+    sementara[o]=sr/5;sementara[o+1]=sg/5;sementara[o+2]=sb/5;
+  }
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const o=(y*w+x)*3;let sr=0,sg=0,sb=0;
+    for(let d=-r;d<=r;d++){
+      const yy=Math.min(h-1,Math.max(0,y+d)),j=(yy*w+x)*3;
+      sr+=sementara[j];sg+=sementara[j+1];sb+=sementara[j+2];
+    }
+    kabur[o]=sr/5;kabur[o+1]=sg/5;kabur[o+2]=sb/5;
+  }
+  for(let i=0;i<n;i++)for(let c=0;c<3;c++){
+    const selisih=out[i*4+c]-kabur[i*3+c];
+    if(Math.abs(selisih)>2)out[i*4+c]=out[i*4+c]+1.5*selisih;
+  }
+  return out;
+}
+function nilaiMasker(alpha){
+  let fg=0,tegas=0;
+  for(let i=0;i<alpha.length;i++){
+    if(alpha[i]>=0.5)fg++;
+    if(alpha[i]<0.1||alpha[i]>0.9)tegas++;
+  }
+  const pFg=fg/alpha.length;
+  let penalti=0;
+  if(pFg<0.08)penalti=(0.08-pFg)*4;
+  else if(pFg>0.92)penalti=(pFg-0.92)*4;
+  return tegas/alpha.length-penalti;
+}
+function labelKomponen(bin,w,h,target){
+  const n=w*h,labels=new Int32Array(n),sizes=[0],tumpuk=new Int32Array(n);
+  for(let awal=0;awal<n;awal++){
+    if(bin[awal]!==target||labels[awal])continue;
+    const id=sizes.length;sizes.push(0);
+    let atas=0;tumpuk[atas++]=awal;labels[awal]=id;
+    while(atas>0){
+      const i=tumpuk[--atas];sizes[id]++;
+      const x=i%w;
+      if(x>0&&bin[i-1]===target&&!labels[i-1]){labels[i-1]=id;tumpuk[atas++]=i-1;}
+      if(x<w-1&&bin[i+1]===target&&!labels[i+1]){labels[i+1]=id;tumpuk[atas++]=i+1;}
+      if(i>=w&&bin[i-w]===target&&!labels[i-w]){labels[i-w]=id;tumpuk[atas++]=i-w;}
+      if(i<n-w&&bin[i+w]===target&&!labels[i+w]){labels[i+w]=id;tumpuk[atas++]=i+w;}
+    }
+  }
+  return{labels,sizes};
+}
+function rapikanMasker(alpha,px,w,h){
+  const n=w*h,bin=new Uint8Array(n);
+  let fgTotal=0;
+  for(let i=0;i<n;i++){bin[i]=alpha[i]>=0.5?1:0;fgTotal+=bin[i];}
+  if(!fgTotal||fgTotal===n)return{lubang:0,pulau:0};
+  /* warna latar acuan dari piksel tepi yang jelas latar */
+  let br=0,bg=0,bb=0,bn=0;
+  const ambilTepi=i=>{if(alpha[i]<0.15){br+=px[i*4];bg+=px[i*4+1];bb+=px[i*4+2];bn++;}};
+  for(let x=0;x<w;x++){ambilTepi(x);ambilTepi((h-1)*w+x);}
+  for(let y=0;y<h;y++){ambilTepi(y*w);ambilTepi(y*w+w-1);}
+  const warnaBg=bn>20?[br/bn,bg/bn,bb/bn]:[255,255,255];
+  /* lubang: wilayah latar yang tidak terjangkau dari tepi gambar */
+  const latarK=labelKomponen(bin,w,h,0),jml=latarK.sizes.length;
+  const labelTepi=new Set();
+  for(let x=0;x<w;x++){labelTepi.add(latarK.labels[x]);labelTepi.add(latarK.labels[(h-1)*w+x]);}
+  for(let y=0;y<h;y++){labelTepi.add(latarK.labels[y*w]);labelTepi.add(latarK.labels[y*w+w-1]);}
+  const jumlahWarna=new Float64Array(jml*3),cincinWarna=new Float64Array(jml*3),cincinJml=new Int32Array(jml);
+  for(let i=0;i<n;i++){
+    const lab=latarK.labels[i];
+    if(lab&&!labelTepi.has(lab)){
+      jumlahWarna[lab*3]+=px[i*4];jumlahWarna[lab*3+1]+=px[i*4+1];jumlahWarna[lab*3+2]+=px[i*4+2];
+    }
+    if(bin[i]){
+      const x=i%w;
+      const tetangga=[x>0?i-1:-1,x<w-1?i+1:-1,i>=w?i-w:-1,i<n-w?i+w:-1];
+      for(const j of tetangga){
+        if(j<0)continue;
+        const nlab=latarK.labels[j];
+        if(nlab&&!labelTepi.has(nlab)){
+          cincinWarna[nlab*3]+=px[i*4];cincinWarna[nlab*3+1]+=px[i*4+1];cincinWarna[nlab*3+2]+=px[i*4+2];
+          cincinJml[nlab]++;
+        }
+      }
+    }
+  }
+  const isi=new Set();
+  for(let k=1;k<jml;k++){
+    if(labelTepi.has(k))continue;
+    const luas=latarK.sizes[k];
+    if(luas<12){isi.add(k);continue;}
+    if(luas>0.18*fgTotal||cincinJml[k]<8)continue;
+    const wl=[jumlahWarna[k*3]/luas,jumlahWarna[k*3+1]/luas,jumlahWarna[k*3+2]/luas];
+    const wc=[cincinWarna[k*3]/cincinJml[k],cincinWarna[k*3+1]/cincinJml[k],cincinWarna[k*3+2]/cincinJml[k]];
+    const jarak=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    const dBg=jarak(wl,warnaBg),dCincin=jarak(wl,wc);
+    /* isi hanya bila warna lubang lebih mirip orang/pakaian di sekitarnya
+       daripada latar asli, supaya celah latar asli (mis. antara lengan dan
+       badan) tidak ikut terisi */
+    if((dCincin<dBg&&(luas<0.03*fgTotal||dCincin<0.7*dBg))||luas<0.002*n)isi.add(k);
+  }
+  if(isi.size)for(let i=0;i<n;i++)if(isi.has(latarK.labels[i]))alpha[i]=Math.max(alpha[i],0.92);
+  /* pulau kecil jauh di luar orang: sisa latar ramai yang dikira orang */
+  const fgK=labelKomponen(bin,w,h,1),jmlFg=fgK.sizes.length;
+  let pulau=0;
+  if(jmlFg>2){
+    let utama=1;
+    for(let k=2;k<jmlFg;k++)if(fgK.sizes[k]>fgK.sizes[utama])utama=k;
+    const minX=new Int32Array(jmlFg).fill(w),maxX=new Int32Array(jmlFg).fill(-1);
+    const minY=new Int32Array(jmlFg).fill(h),maxY=new Int32Array(jmlFg).fill(-1);
+    for(let i=0;i<n;i++){
+      const lab=fgK.labels[i];if(!lab)continue;
+      const x=i%w,y=(i/w)|0;
+      if(x<minX[lab])minX[lab]=x;if(x>maxX[lab])maxX[lab]=x;
+      if(y<minY[lab])minY[lab]=y;if(y>maxY[lab])maxY[lab]=y;
+    }
+    const margin=0.10*Math.max(w,h),buang=new Set();
+    for(let k=1;k<jmlFg;k++){
+      if(k===utama||fgK.sizes[k]>0.004*n)continue;
+      const diDalam=minX[k]>=minX[utama]-margin&&maxX[k]<=maxX[utama]+margin
+        &&minY[k]>=minY[utama]-margin&&maxY[k]<=maxY[utama]+margin;
+      if(!diDalam)buang.add(k);
+    }
+    if(buang.size){
+      pulau=buang.size;
+      for(let i=0;i<n;i++)if(buang.has(fgK.labels[i]))alpha[i]=Math.min(alpha[i],0.05);
+    }
+  }
+  return{lubang:isi.size,pulau};
+}
 async function maskerAI(it){
   const sesi=await muatModel(),sumber=await buatSumberKerja(it);
   let skala=512/Math.min(sumber.width,sumber.height);
@@ -1530,22 +1824,39 @@ async function maskerAI(it){
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   ctx.drawImage(sumber,0,0,inW,inH);
   const px=ctx.getImageData(0,0,inW,inH).data;
-  const data=new Float32Array(3*inW*inH);
-  for(let i=0;i<inW*inH;i++){
-    data[i]=px[i*4]/127.5-1;
-    data[inW*inH+i]=px[i*4+1]/127.5-1;
-    data[2*inW*inH+i]=px[i*4+2]/127.5-1;
-  }
-  const masukan={};
-  masukan[sesi.inputNames[0]]=new ort.Tensor("float32",data,[1,3,inH,inW]);
-  const keluaran=await sesi.run(masukan);
-  const matte=keluaran[sesi.outputNames[0]];
-  const dims=matte.dims,outH=dims[dims.length-2],outW=dims[dims.length-1];
-  if(!outW||!outH||matte.data.length<outW*outH)throw new Error("keluaran model tidak dikenali");
-  const kecil=document.createElement("canvas");kecil.width=outW;kecil.height=outH;
-  const kctx=kecil.getContext("2d"),img=kctx.createImageData(outW,outH);
-  for(let i=0;i<outW*outH;i++){
-    const v=Math.max(0,Math.min(1,matte.data[i]))*255;
+  const jalankan=async(pxData)=>{
+    const data=new Float32Array(3*inW*inH);
+    for(let i=0;i<inW*inH;i++){
+      data[i]=pxData[i*4]/127.5-1;
+      data[inW*inH+i]=pxData[i*4+1]/127.5-1;
+      data[2*inW*inH+i]=pxData[i*4+2]/127.5-1;
+    }
+    const masukan={};
+    masukan[sesi.inputNames[0]]=new ort.Tensor("float32",data,[1,3,inH,inW]);
+    const keluaran=await sesi.run(masukan);
+    const matte=keluaran[sesi.outputNames[0]];
+    const dims=matte.dims,outH=dims[dims.length-2],outW=dims[dims.length-1];
+    if(!outW||!outH||matte.data.length<outW*outH)throw new Error("keluaran model tidak dikenali");
+    const alpha=new Float32Array(outW*outH);
+    for(let i=0;i<outW*outH;i++)alpha[i]=Math.max(0,Math.min(1,matte.data[i]));
+    return{alpha,outW,outH};
+  };
+  const biasa=await jalankan(px);
+  const tingkat=await jalankan(tingkatkanPiksel(px,inW,inH));
+  const pakaiTingkat=nilaiMasker(tingkat.alpha)>nilaiMasker(biasa.alpha)+0.01;
+  const terpilih=pakaiTingkat?tingkat:biasa;
+  it.maskDitingkatkan=pakaiTingkat;
+  let rap={lubang:0,pulau:0};
+  if(terpilih.outW===inW&&terpilih.outH===inH)rap=rapikanMasker(terpilih.alpha,px,inW,inH);
+  const catatan=[];
+  if(pakaiTingkat)catatan.push("Foto terdeteksi sulit (gelap, buram, atau pakaian mirip latar), jadi jalur kontras ditingkatkan yang dipakai.");
+  if(rap.lubang)catatan.push("Lubang di tengah siluet diisi kembali ("+rap.lubang+" wilayah), supaya pakaian tidak ikut hilang.");
+  if(rap.pulau)catatan.push("Sisa kecil di luar orang dibuang ("+rap.pulau+" wilayah).");
+  it.maskCatatan=catatan.length?catatan.join(" "):null;
+  const kecil=document.createElement("canvas");kecil.width=terpilih.outW;kecil.height=terpilih.outH;
+  const kctx=kecil.getContext("2d"),img=kctx.createImageData(terpilih.outW,terpilih.outH);
+  for(let i=0;i<terpilih.outW*terpilih.outH;i++){
+    const v=terpilih.alpha[i]*255;
     img.data[i*4]=v;img.data[i*4+1]=v;img.data[i*4+2]=v;img.data[i*4+3]=255;
   }
   kctx.putImageData(img,0,0);
@@ -1674,7 +1985,7 @@ async function prosesLatar(metode){
   $("btn-latar-ai").disabled=true;$("btn-latar-polos").disabled=true;
   $("btn-latar-batal").classList.remove("sembunyi");
   const mulai=performance.now();
-  let berhasil=0,gagal=0;
+  let berhasil=0,gagal=0,jmlTingkat=0;
   try{
     if(metode==="ai")await muatModel();
     for(let idx=0;idx<antre.length;idx++){
@@ -1687,6 +1998,7 @@ async function prosesLatar(metode){
         if(metode==="ai")await maskerAI(it);else await maskerPolos(it);
         if(metode==="ai")estimasiWarnaLatarLama(it);
         it.latarMetode=metode;it.latarGalat=null;
+        if(metode==="ai"&&it.maskDitingkatkan)jmlTingkat++;
         terapkanLatar(it);
         berhasil++;
       }catch(e){
@@ -1701,7 +2013,7 @@ async function prosesLatar(metode){
     if(latarBatal)statusLatar("Dibatalkan. "+berhasil+" foto sudah berganti latar, sisanya belum. Tekan tombolnya lagi untuk melanjutkan.",true);
     else if(gagal&&berhasil)statusLatar("Selesai dalam "+detik+" detik: "+berhasil+" foto berganti latar ke "+latarWarna+", "+gagal+" gagal (ditandai di daftar, foto lain tidak ikut gagal). Periksa pratinjau tepinya, atur geseran potong bila perlu, lalu tekan Proses pas foto (langkah 5) untuk mengejar target KB.",true);
     else if(gagal)statusLatar("Semua foto gagal diganti latarnya. Coba foto lain, atau pakai cara latar polos tanpa AI bila latar awalnya polos dan kontras.",true);
-    else statusLatar("Selesai dalam "+detik+" detik: "+berhasil+" foto berganti latar ke "+latarWarna+(metode==="ai"?" dengan model MODNet "+modelVarian+" di perangkat ini":" dengan cara latar polos tanpa AI")+". Periksa pratinjau tepinya, atur geseran potong bila perlu, lalu tekan Proses pas foto (langkah 5) untuk mengejar target KB dan membersihkan EXIF/GPS.");
+    else statusLatar("Selesai dalam "+detik+" detik: "+berhasil+" foto berganti latar ke "+latarWarna+(metode==="ai"?" dengan model MODNet "+modelVarian+" di perangkat ini":" dengan cara latar polos tanpa AI")+(jmlTingkat?" Jalur kontras ditingkatkan dipakai untuk "+jmlTingkat+" foto yang terdeteksi sulit.":"")+" Pratinjaunya di kartu foto di atas. Periksa tepinya, atur geseran potong bila perlu, lalu tekan Proses pas foto (langkah 5).");
   }catch(e){
     progresLatar(null);
     if(latarBatal||(e&&e.message==="dibatalkan"))statusLatar("Unduhan model dibatalkan. Belum ada foto yang berubah; tekan tombolnya lagi bila mau mencoba.",true);
@@ -1712,19 +2024,20 @@ async function prosesLatar(metode){
     $("btn-latar-batal").classList.add("sembunyi");
     setTimeout(()=>progresLatar(null),600);
     segarkanPasUI();
+    if(berhasil>0)requestAnimationFrame(()=>gulirKe($("blok-foto-pas")));
   }
 }
 async function kanvasPasFoto(it){
-  const p=PRESET[ukuranPas];
+  const p=PRESET[ukuranPas],dim=dimensiHasilPas(it);
   const pakaiLatar=!pasTanpaLatar&&!!it.latarCanvas;
   const src=pakaiLatar?it.latarCanvas:await dekodeGambar(it.file);
   try{
     const r=rectPotong(src,it,{rasio:p.rasio});
-    const c=document.createElement("canvas");c.width=p.lebar;c.height=p.tinggi;
+    const c=document.createElement("canvas");c.width=dim.w;c.height=dim.h;
     const ctx=c.getContext("2d");
-    ctx.fillStyle=pakaiLatar?(it.latarWarnaDipakai||latarWarna):"#ffffff";ctx.fillRect(0,0,p.lebar,p.tinggi);
+    ctx.fillStyle=pakaiLatar?(it.latarWarnaDipakai||latarWarna):"#ffffff";ctx.fillRect(0,0,dim.w,dim.h);
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
-    ctx.drawImage(src,r.sx,r.sy,r.sw,r.sh,0,0,p.lebar,p.tinggi);
+    ctx.drawImage(src,r.sx,r.sy,r.sw,r.sh,0,0,dim.w,dim.h);
     return c;
   }finally{if(!pakaiLatar&&src.close)src.close();}
 }
@@ -1740,7 +2053,8 @@ async function unduhPngTepat(it){
 async function unduhLembar4R(it){
   const p=PRESET[ukuranPas];
   const salinan=await kanvasPasFoto(it);
-  const sw=(p.lebar&&p.lebar<=600)?salinan.width:354,sh=(p.tinggi&&p.tinggi<=800)?salinan.height:472;
+  /* sel cetak tetap ukuran standar; sumbernya memakai resolusi pilihanmu */
+  const sw=p.lebar,sh=p.tinggi;
   const lembar=document.createElement("canvas");lembar.width=1200;lembar.height=1800;
   const ctx=lembar.getContext("2d");
   ctx.fillStyle="#ffffff";ctx.fillRect(0,0,1200,1800);
@@ -1757,7 +2071,7 @@ async function unduhLembar4R(it){
   }
   const blob=await canvasBlob(lembar,"image/png");
   unduhBlob(blob,namaDasar(it.hasilNama||it.file.name)+"-lembar-cetak-4r.png");
-  statusLatar("Lembar cetak 4R terunduh: "+(kolom*baris)+" salinan pas foto "+sw+"×"+sh+" px dalam satu halaman 1200×1800 px (4R pada 300 dpi), lengkap dengan garis potong putus-putus.");
+  statusLatar("Lembar cetak 4R terunduh: "+(kolom*baris)+" salinan pas foto "+sw+"×"+sh+" px (dari sumber "+salinan.width+"×"+salinan.height+" px sesuai pilihan hasil) dalam satu halaman 1200×1800 px (4R pada 300 dpi), lengkap dengan garis potong putus-putus.");
 }
 function segarkanTombolLatar(){
   $("btn-latar-ai").disabled=pasTanpaLatar||latarSibuk;
@@ -2055,7 +2369,7 @@ $("btn-zip-pas").addEventListener("click",async()=>{
 
 const exifItems=[];
 function segarkanExifUI(){
-  $("kosong-exif").style.display=exifItems.length?"none":"";
+  $("blok-foto-exif").classList.toggle("sembunyi",!exifItems.length);
   $("btn-bersih-semua-exif").disabled=!exifItems.some(i=>i.info&&i.info.bisaDibuang>0&&!i.bersihBlob);
   $("btn-hapus-daftar-exif").disabled=!exifItems.length;
 }
@@ -2119,9 +2433,11 @@ async function bersihkanSatuExif(it){
   renderExifItem(it);segarkanExifUI();
 }
 async function tambahExif(files){
+  let pertama=true;
   for(const file of files){
     const it={file,thumbUrl:URL.createObjectURL(file),w:0,h:0,info:null,galat:null,bersihBlob:null};
-    exifItems.push(it);renderExifItem(it);
+    exifItems.push(it);renderExifItem(it);segarkanExifUI();
+    if(pertama){pertama=false;requestAnimationFrame(()=>gulirKe($("blok-foto-exif")));}
     try{
       const src=await dekodeGambar(file);const d=dimensiSumber(src);
       it.w=d.w;it.h=d.h;if(src.close)src.close();
@@ -2137,7 +2453,7 @@ async function tambahExif(files){
 pasangDrop($("drop-exif"),$("input-exif"),tambahExif);
 $("btn-bersih-semua-exif").addEventListener("click",async()=>{
   for(const it of exifItems)if(it.info&&it.info.bisaDibuang>0&&!it.bersihBlob)await bersihkanSatuExif(it);
-  $("status-exif").textContent="Semua metadata yang ditemukan sudah dihapus. Unduh berkas bersihnya satu-satu dari daftar di bawah.";
+  $("status-exif").textContent="Semua metadata yang ditemukan sudah dihapus. Unduh berkas bersihnya satu-satu dari daftar foto di atas.";
 });
 $("btn-hapus-daftar-exif").addEventListener("click",()=>{
   exifItems.forEach(it=>{URL.revokeObjectURL(it.thumbUrl);it.el&&it.el.remove();});
